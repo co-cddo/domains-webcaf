@@ -9,6 +9,7 @@
         {% include "partials/progress_indicator.html" with percentage=percentage %}
         <div class="govuk-grid-column-three-quarters">
             {% include 'partials/error_message.html' with hide_label=True %}
+            {% include 'partials/success_message.html' %}
             <span class="govuk-caption-l">{{ object.assessment.system.name }} ({{ object.assessment.reference }})</span>
             <h1 class="govuk-heading-l">{{ outcome.code }} {{ outcome.title }} review</h1>
             <p class="govuk-body">{{ outcome.description }}</p>
@@ -362,11 +363,18 @@
                             {{ form.review_comment.field.widget.attrs.max_words }} words
                         </div>
                     </div>
-                    <div>
+                    <div class="govuk-button-group">
                         <button type="submit" class="govuk-button" data-module="govuk-button"
+                                name="save_action" value="continue"
                                 {% if not object.can_edit %} disabled="disabled" aria-disabled="true"  {% endif %}
                         >
                             Save and continue
+                        </button>
+                        <button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button"
+                                name="save_action" value="save-only"
+                                {% if not object.can_edit %} disabled="disabled" aria-disabled="true"  {% endif %}
+                        >
+                            Save as draft
                         </button>
                     </div>
                 </div>
