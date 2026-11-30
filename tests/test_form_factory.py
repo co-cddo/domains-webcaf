@@ -22,6 +22,27 @@ class MockProvider(FieldProvider):
 
 
 class FormFactoryTestCase(TestCase):
+    def test_save_only_submission_skips_required_field_validation(self):
+        provider = MockProvider(
+            field_defs=[
+                {"name": "required_text", "label": "Required text", "type": "text", "required": True},
+                {
+                    "name": "required_choice",
+                    "label": "Required choice",
+                    "type": "choice",
+                    "choices": [("a", "Option A")],
+                },
+            ]
+        )
+        form_class = create_form(provider)
+
+        normal_form = form_class(data={})
+        self.assertFalse(normal_form.is_valid())
+
+        save_only_form = form_class(data={"save_action": "save-only"})
+        self.assertTrue(save_only_form.is_save_only())
+        self.assertTrue(save_only_form.is_valid())
+
     def test_boolean_field_has_correct_field_type_and_attributes(self):
         provider = MockProvider(
             field_defs=[{"name": "test_checkbox", "label": "Test Checkbox", "type": "boolean", "required": True}]

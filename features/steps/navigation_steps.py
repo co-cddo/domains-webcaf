@@ -396,8 +396,8 @@ def fill_outcome(context: Context, outcome_text: str, section_keys: str, section
             print(f"Not selecting any elements for {key} as {value} is set")
     context.outcome_text = outcome_text
     # Now submit the form
-    page.locator("button[type='submit']").wait_for(state="visible")
-    page.locator("button[type='submit']").click()
+    page.locator("button[type='submit'][value='continue']").wait_for(state="visible")
+    page.locator("button[type='submit'][value='continue']").click()
 
 
 def find_div_with_text(div: Any | None, divs, child_text: str, child_container: str) -> Any:

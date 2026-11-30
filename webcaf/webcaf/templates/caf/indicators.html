@@ -10,9 +10,9 @@
     {% include "caf/partials/assessment_progress_indicator.html" with assessment=assessment %}
 {% endblock %}
 
-
 {% block content %}
     {% include "partials/error_message.html" with hide_label=True %}
+    {% include 'partials/success_message.html' %}
     <span class="govuk-caption-l">{{ assessment.system.name }}</span>
     <h1 class="govuk-heading-l">{{ view.class_id }} {{ title|lower|capfirst }}</h1>
     <div class="govuk-grid-row">
@@ -103,10 +103,16 @@
                 </div>
                 <div class="govuk-button-group">
                     {% current_user_can_edit_assessments current_profile as can_edit_assessments %}
-                    <button type="submit" class="govuk-button" data-module="govuk-button">
+                    <button type="submit" class="govuk-button" data-module="govuk-button" name="save_action"
+                            value="continue">
                         {% if not can_edit_assessments %}Continue{% else %}Save and continue{% endif %}
                     </button>
-                    <a class="govuk-link" href="{% url back_url %}">Back to  Objective&nbsp;{{ objective_data.code }}:&nbsp;{{ objective_data.title }} </a>
+                    <button type="submit" class="govuk-button govuk-button--secondary"
+                            {% if not can_edit_assessments %} disabled="disabled" aria-disabled="true" {% endif %}
+                            data-module="govuk-button" name="save_action" value="save-only">
+                        Save as draft
+                    </button>
+                    <a class="govuk-link" href="{% url back_url %}">Back to Objective&nbsp;{{ objective_data.code }}:&nbsp;{{ objective_data.title }} </a>
                 </div>
             </form>
         </div>
