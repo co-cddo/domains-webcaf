@@ -93,6 +93,18 @@ class OutcomeIndicatorsViewTests(BaseViewTest):
         self.assessment.refresh_from_db()
         self.assertEqual(form_data, self.assessment.assessments_data["A1.a"]["indicators"])
 
+    def test_save_only_with_empty_indicators_redirects_back_and_shows_draft_saved(self):
+        response = self.client.post(self.url, data={"save_action": "save-only"}, follow=True)
+
+        self.assertEqual(response.redirect_chain, [(self.url, 302)])
+        self.assertContains(response, "Draft saved")
+
+    def test_empty_indicators_without_save_only_shows_selection_error(self):
+        response = self.client.post(self.url, data={})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Select at least one statement")
+
     def test_cyber_advisor_does_not_save_indicator_data(self):
         cyber_advisor_profile = UserProfile.objects.get(role="cyber_advisor", organisation__name="Big organisation")
         self.client.force_login(cyber_advisor_profile.user)

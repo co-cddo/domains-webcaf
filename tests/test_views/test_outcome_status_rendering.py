@@ -250,12 +250,6 @@ class OutcomeStatusRenderingTests(BaseViewTest):
         self.assertEqual(response.status_code, 200)
         self.assertIn("review_comment", response.context["form"].errors)
 
-    def test_save_only_without_changes_asks_user_to_select_input(self):
-        response = self._post_save_only_with_indicators({"review_decision": ""})
-
-        self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Select at least one statement")
-
     def test_save_as_draft_button_is_disabled_for_read_only_user(self):
         client, _ = self._login_with_role("organisation_lead", self.test_organisation)
 
