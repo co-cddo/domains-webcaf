@@ -494,6 +494,13 @@ if SENTRY_DSN:
 
         return event
 
+    def scrub_span_headers(span, hint):
+        # sentry-sdk 3 sends traces as spans and puts each request header in
+        # a span attribute, so X-Cf-Key is removed here as well as from events.
+        span.get("attributes", {}).pop("http.request.header.x-cf-key", None)
+
+        return span
+
     def traces_sampler(sampling_context: SamplingContext) -> float:
         """
         Sets up custom sampling rate for specific scenarios.
@@ -516,7 +523,7 @@ if SENTRY_DSN:
         environment=ENVIRONMENT,
         traces_sampler=traces_sampler,
         before_send=scrub_headers,
-        before_send_transaction=scrub_headers,
+        before_send_span=scrub_span_headers,
     )
 
 # sets session timeout at 90 minutes
