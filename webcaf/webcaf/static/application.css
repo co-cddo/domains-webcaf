@@ -58,6 +58,7 @@ span.govuk-header__logotype-text {
 
 /* The sign-out button in the service navigation looks like the links beside it */
 .govuk-service-navigation__link.govuk-button--text {
+    font-family: inherit;
     text-decoration: none;
 }
 

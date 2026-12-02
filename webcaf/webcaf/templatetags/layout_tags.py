@@ -1,5 +1,7 @@
 from django import template
+from django.urls import reverse
 
+from webcaf.webcaf.utils.navigation import navigation_items_for
 from webcaf.webcaf.utils.session import SessionUtil
 
 register = template.Library()
@@ -39,3 +41,21 @@ def signed_in_identity(context) -> dict[str, str]:
         "name": user.get_full_name().strip() or user.email or user.get_username(),
         "organisation": profile.organisation.name if profile else "",
     }
+
+
+@register.simple_tag(takes_context=True)
+def navigation_items(context) -> list[dict[str, object]]:
+    """
+    The navigation sections the signed-in person may see, each with its link
+    and whether it is the section being shown.
+    """
+    request = context.get("request")
+    user = getattr(request, "user", None)
+    if user is None or not user.is_authenticated:
+        return []
+
+    current_view_name = getattr(getattr(request, "resolver_match", None), "view_name", None)
+    return [
+        {"label": item.label, "url": reverse(item.url_name), "active": item.is_current(current_view_name)}
+        for item in navigation_items_for(SessionUtil.get_current_user_profile(request))
+    ]

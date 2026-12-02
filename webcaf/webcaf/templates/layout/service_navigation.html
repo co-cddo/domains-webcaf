@@ -12,32 +12,25 @@
                             aria-controls="navigation" hidden>Menu
                     </button>
                     <ul class="govuk-service-navigation__list" id="navigation">
-                        <li class="govuk-service-navigation__item">
-                            <a class="govuk-service-navigation__link"
-                               href="https://www.security.gov.uk/policy-and-guidance/govassure/"
-                               target="_blank">
-                                Guidance
-                            </a>
-                        </li>
-                        {% if request.resolver_match.url_name == "my-account" %}
-                            <li class="govuk-service-navigation__item govuk-service-navigation__item--active">
-                                <a class="govuk-service-navigation__link" href="{% url 'my-account' %}"
-                                   aria-current="true">
-                                    <strong class="govuk-service-navigation__active-fallback">My account</strong>
-                                </a>
-                            </li>
-                        {% else %}
-                            <li class="govuk-service-navigation__item">
-                                <a class="govuk-service-navigation__link" href="{% url 'my-account' %}">
-                                    My account
-                                </a>
-                            </li>
-                        {% endif %}
+                        {% navigation_items as items %}
+                        {% for item in items %}
+                            {% if item.active %}
+                                <li class="govuk-service-navigation__item govuk-service-navigation__item--active">
+                                    <a class="govuk-service-navigation__link" href="{{ item.url }}" aria-current="true">
+                                        <strong class="govuk-service-navigation__active-fallback">{{ item.label }}</strong>
+                                    </a>
+                                </li>
+                            {% else %}
+                                <li class="govuk-service-navigation__item">
+                                    <a class="govuk-service-navigation__link" href="{{ item.url }}">{{ item.label }}</a>
+                                </li>
+                            {% endif %}
+                        {% endfor %}
                         <li class="govuk-service-navigation__item">
                             <form method="post" action="{% url 'logout' %}">
                                 {% csrf_token %}
                                 <button class="govuk-service-navigation__link govuk-button--text" type="submit">
-                                    Logout <span class="govuk-visually-hidden">{{ request.user.username }}</span>
+                                    Sign out
                                 </button>
                             </form>
                         </li>

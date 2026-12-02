@@ -51,7 +51,7 @@ Feature: Organisation lead can submit assessment
     # matches the information displayed on the confirmation page as well
     # as confirming the assessment is in submitted stage.
     And confirm current assessment is in "submitted" state
-    And click link with text "My account"
+    And click link with text "Dashboard"
     And click button with text "Start a self-assessment"
     And get assessment id from url and add to context
     And click link with text "Provide system details"

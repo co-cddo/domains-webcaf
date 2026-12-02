@@ -26,7 +26,7 @@ class SignedOutLayoutTest(TestCase):
         response = self.client.get(reverse("index"))
 
         self.assertNotContains(response, "govuk-service-navigation__list")
-        self.assertNotContains(response, "My account")
+        self.assertNotContains(response, "Dashboard")
         self.assertNotContains(response, "webcaf-signed-in-as")
 
     def test_old_govassure_header_is_gone(self):
@@ -51,28 +51,109 @@ class SignedOutLayoutTest(TestCase):
 
 
 class SignedInLayoutTest(BaseViewTest):
+    ALL_SECTIONS = [
+        ("Dashboard", "my-account"),
+        ("Services and systems", "view-systems"),
+        ("Assessments", "view-draft-assessments"),
+        ("Improvement plan", "tip:list"),
+        ("People", "view-profiles"),
+    ]
+
+    def navigation(self, response):
+        return [(item["label"], item["url"]) for item in response.context["items"]]
+
+    def current_sections(self, response):
+        return [item["label"] for item in response.context["items"] if item["active"]]
+
     def test_header_has_the_service_name_and_the_navigation(self):
-        client, _ = self._login_with_role("organisation_lead", self.test_organisation)
+        client, _ = self._login_with_role("cyber_advisor", self.test_organisation)
 
         response = client.get(reverse("my-account"))
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'aria-label="GOV.UK"')
         self.assertContains(response, SERVICE_NAME)
-        self.assertContains(response, "govuk-service-navigation__list")
-        self.assertContains(response, f'action="{reverse("logout")}"')
+        self.assertEqual(self.navigation(response), [(label, reverse(name)) for label, name in self.ALL_SECTIONS])
+        for label, name in self.ALL_SECTIONS:
+            self.assertContains(response, f'href="{reverse(name)}"')
+            self.assertContains(response, label)
+
+    def test_each_section_opens_its_existing_page(self):
+        client, _ = self._login_with_role("cyber_advisor", self.test_organisation)
+
+        for label, name in self.ALL_SECTIONS:
+            with self.subTest(section=label):
+                self.assertEqual(client.get(reverse(name)).status_code, 200)
+
+    def test_sign_out_uses_the_existing_sign_out(self):
+        client, _ = self._login_with_role("organisation_lead", self.test_organisation)
+
+        response = client.get(reverse("my-account"))
+
+        self.assertContains(response, f'<form method="post" action="{reverse("logout")}">')
+        self.assertContains(response, "Sign out")
+
+    def test_old_navigation_items_are_gone(self):
+        client, _ = self._login_with_role("organisation_lead", self.test_organisation)
+
+        response = client.get(reverse("view-profiles"))
+
+        self.assertNotContains(response, "Guidance")
+        self.assertNotContains(response, "Logout")
+
+    def test_navigation_only_shows_what_the_person_may_use(self):
+        expected = {
+            "cyber_advisor": ["Dashboard", "Services and systems", "Assessments", "Improvement plan", "People"],
+            "organisation_lead": ["Dashboard", "Assessments", "Improvement plan", "People"],
+            "organisation_user": ["Dashboard", "Assessments", "Improvement plan"],
+        }
+        for role, labels in expected.items():
+            with self.subTest(role=role):
+                client, _ = self._login_with_role(role, self.test_organisation)
+
+                response = client.get(reverse("my-account"))
+
+                self.assertEqual([label for label, _ in self.navigation(response)], labels)
+
+    def test_every_section_shown_can_be_opened(self):
+        # The navigation and the pages must agree: nothing shown leads to a refusal.
+        for role in ["cyber_advisor", "organisation_lead", "organisation_user"]:
+            client, _ = self._login_with_role(role, self.test_organisation)
+            for label, url in self.navigation(client.get(reverse("my-account"))):
+                with self.subTest(role=role, section=label):
+                    self.assertEqual(client.get(url).status_code, 200)
+
+    def test_signed_in_without_a_profile_sees_the_dashboard_only(self):
+        user = User.objects.create(username="noprofile2@example.gov.uk", email="noprofile2@example.gov.uk")
+        self.client.force_login(user)
+
+        response = self.client.get(reverse("index"))
+
+        self.assertEqual([item["label"] for item in response.context["items"]], ["Dashboard"])
 
     def test_current_section_is_marked(self):
         client, profile = self._login_with_role("organisation_lead", self.test_organisation)
 
-        on_my_account = client.get(reverse("my-account"))
-        elsewhere = client.get(reverse("my-organisation", kwargs={"id": profile.id}))
+        on_dashboard = client.get(reverse("my-account"))
+        on_people = client.get(reverse("view-profiles"))
+        on_a_page_outside_the_sections = client.get(reverse("my-organisation", kwargs={"id": profile.id}))
 
-        self.assertEqual(elsewhere.status_code, 200)
+        self.assertEqual(self.current_sections(on_dashboard), ["Dashboard"])
+        self.assertEqual(self.current_sections(on_people), ["People"])
+        self.assertContains(on_people, "govuk-service-navigation__item--active", count=1)
+        self.assertContains(
+            on_people, '<strong class="govuk-service-navigation__active-fallback">People</strong>', html=True
+        )
+        self.assertEqual(self.current_sections(on_a_page_outside_the_sections), [])
 
-        self.assertContains(on_my_account, "govuk-service-navigation__item--active")
-        self.assertContains(on_my_account, 'aria-current="true"')
-        self.assertNotContains(elsewhere, "govuk-service-navigation__item--active")
+    def test_a_section_stays_current_on_its_inner_pages(self):
+        client, _ = self._login_with_role("organisation_lead", self.test_organisation)
+
+        on_add_a_person = client.get(reverse("create-new-profile"))
+        on_submitted_assessments = client.get(reverse("view-submitted-assessments"))
+
+        self.assertEqual(self.current_sections(on_add_a_person), ["People"])
+        self.assertEqual(self.current_sections(on_submitted_assessments), ["Assessments"])
 
     def test_shows_the_persons_name_and_organisation(self):
         client, profile = self._login_with_role("organisation_lead", self.test_organisation)
