@@ -14,6 +14,7 @@ from django.test.utils import CaptureQueriesContext
 from webcaf.webcaf.admin import OrganisationAdmin
 from webcaf.webcaf.models import AllowedEmailDomain, Organisation, OrganisationEmailDomain
 from webcaf.webcaf.utils import organisation_importer
+from webcaf.webcaf.utils.council_codes import COUNCIL_GSS_CODES_PATH
 from webcaf.webcaf.utils.organisation_importer import (
     CSV_HEADERS,
     MAX_CSV_BYTES,
@@ -62,12 +63,12 @@ class OrganisationImporterTest(TestCase):
         writer.writerows(rows)
         return BytesIO(buffer.getvalue().encode())
 
-    def import_rows(self, rows, headers=CSV_HEADERS):
-        return import_organisations(self.upload(rows, headers), user=self.user)
+    def import_rows(self, rows, headers=CSV_HEADERS, *, preview=False):
+        return import_organisations(self.upload(rows, headers), user=self.user, preview=preview)
 
-    def errors(self, rows, headers=CSV_HEADERS):
+    def errors(self, rows, headers=CSV_HEADERS, *, preview=False):
         with self.assertRaises(OrganisationImportError) as caught:
-            self.import_rows(rows, headers)
+            self.import_rows(rows, headers, preview=preview)
         return caught.exception.issues
 
     def snapshot(self):
@@ -126,10 +127,11 @@ class OrganisationImporterTest(TestCase):
             "E09000033": "London borough",
             "E10000016": "County council",
             "E47000003": "Combined authority",
+            "E61000001": "Greater London Authority",
         }
         rows = [self.row(**{"Organisation": f"Council {code}", "GSS code": code}) for code in expected]
         result = self.import_rows(rows)
-        self.assertEqual((result.created, result.updated, result.unchanged), (6, 0, 0))
+        self.assertEqual((result.created, result.updated, result.unchanged), (7, 0, 0))
         for change in result.changes:
             with self.subTest(code=change.gss_code):
                 council = Organisation.objects.get(gss_code=change.gss_code)
@@ -147,6 +149,31 @@ class OrganisationImporterTest(TestCase):
         before = self.snapshot()
         result = self.import_rows([row])
         self.assertEqual((result.created, result.updated, result.unchanged), (0, 0, 1))
+        self.assertEqual(self.snapshot(), before)
+
+    def test_gla_matches_by_gss_on_update_and_is_unchanged_on_reimport(self):
+        row = self.row(**{"Organisation": "Greater London Authority", "GSS code": "E61000001"})
+        self.assertEqual(self.import_rows([row]).created, 1)
+        gla = Organisation.objects.get(gss_code="E61000001")
+        renamed = {**row, "Organisation": "Renamed GLA"}
+        self.assertEqual(self.import_rows([renamed]).updated, 1)
+        gla.refresh_from_db()
+        self.assertEqual(gla.name, "Renamed GLA")
+        self.assertEqual(gla.council_subtype, "Greater London Authority")
+        before = self.snapshot()
+        self.assertEqual(self.import_rows([renamed]).unchanged, 1)
+        self.assertEqual(Organisation.objects.get(gss_code="E61000001").pk, gla.pk)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_duplicate_gla_rows_and_cross_type_gla_matches_are_rejected(self):
+        row = self.row(**{"Organisation": "Greater London Authority", "GSS code": "E61000001"})
+        issues = self.errors([row, {**row, "Organisation": "Another GLA"}])
+        self.assertTrue(any("Duplicate gss code" in issue.message for issue in issues))
+        self.assertFalse(Organisation.objects.exists())
+        Organisation.objects.create(name="Different Body", organisation_type="mhclg", gss_code="E61000001")
+        before = self.snapshot()
+        issues = self.errors([row])
+        self.assertTrue(any("Only existing Council records" in issue.message for issue in issues))
         self.assertEqual(self.snapshot(), before)
 
     def test_rename_matches_gss_code_and_preserves_organisation_id(self):
@@ -267,7 +294,7 @@ class OrganisationImporterTest(TestCase):
         self.assertFalse(Organisation.objects.exists())
 
     def test_rejects_non_official_codes_without_creating_domains(self):
-        for code in ("E08000099", "E99000001", "W06000001", "E12000007", "E61000001"):
+        for code in ("E08000099", "E99000001", "W06000001", "E12000007", "E61000002"):
             with self.subTest(code=code):
                 issues = self.errors([self.row(**{"GSS code": code, "Domains": "new.gov.uk"})])
                 self.assertTrue(any("not the GSS code" in issue.message for issue in issues))
@@ -536,6 +563,8 @@ class OrganisationImporterTest(TestCase):
             ({"GSS code": "bad"}, {"gss_code": "bad"}),
             ({"GSS code": ""}, {"gss_code": ""}),
             ({"GSS code": "E08000099"}, {"gss_code": "E08000099"}),
+            ({"GSS code": "E12000007"}, {"gss_code": "E12000007"}),
+            ({"GSS code": "E61000002"}, {"gss_code": "E61000002"}),
             ({"Type": ""}, {"organisation_type": ""}),
             ({"Type": "Unknown"}, {"organisation_type": "Unknown"}),
             ({"Organisation": "x" * 256}, {"name": "x" * 256}),
@@ -570,6 +599,87 @@ class OrganisationImporterTest(TestCase):
             and (" WHERE " not in query["sql"] or query["sql"].startswith('SELECT "webcaf_organisation"."name"'))
         ]
         self.assertEqual(len(full_table_reads), 2, full_table_reads)
+
+    def test_preview_reports_mixed_changes_without_saves_or_history(self):
+        existing = Organisation.objects.create(name="Old Council", organisation_type="council", gss_code="E06000001")
+        unchanged = Organisation.objects.create(
+            name="Unchanged Council", organisation_type="council", gss_code="E06000002"
+        )
+        missing = Organisation.objects.create(name="Missing Council", organisation_type="council", gss_code="E06000003")
+        Organisation.objects.create(name="Not a Council", organisation_type="mhclg")
+        rows = [
+            self.row(Domains="new.gov.uk"),
+            self.row(**{"Organisation": unchanged.name, "GSS code": unchanged.gss_code}),
+            self.row(**{"Organisation": "Greater London Authority", "GSS code": "E61000001", "Domains": "new.gov.uk"}),
+        ]
+        before = self.snapshot()
+        with (
+            patch.object(organisation_importer, "_save_plan") as save_plan,
+            patch.object(Organisation, "save") as organisation_save,
+            patch.object(AllowedEmailDomain, "save") as domain_save,
+            patch.object(OrganisationEmailDomain, "save") as link_save,
+        ):
+            result = self.import_rows(rows, preview=True)
+        for save in (save_plan, organisation_save, domain_save, link_save):
+            save.assert_not_called()
+        self.assertTrue(result.preview)
+        self.assertEqual((result.created, result.updated, result.unchanged), (1, 1, 1))
+        self.assertEqual([change.action for change in result.changes], ["Would update", "Unchanged", "Would create"])
+        self.assertEqual([change.pk for change in result.changes], [existing.pk, unchanged.pk, None])
+        self.assertEqual(result.changes[2].council_subtype, "Greater London Authority")
+        self.assertEqual(
+            result.changes[2].details, ["Organisation would be created.", "Email domain linked: new.gov.uk."]
+        )
+        self.assertEqual(result.missing_organisations, [missing])
+        self.assertEqual(self.snapshot(), before)
+
+    def test_preview_checks_all_codes_and_leaves_the_database_unchanged(self):
+        with COUNCIL_GSS_CODES_PATH.open(newline="", encoding="utf-8") as reference:
+            # Geography labels need not be unique organisation names (e.g. Lancashire).
+            rows = [
+                self.row(**{"Organisation": f"{row['name']} {row['gss_code']}", "GSS code": row["gss_code"]})
+                for row in csv.DictReader(reference)
+            ]
+        before = self.snapshot()
+        result = self.import_rows(rows, preview=True)
+        self.assertTrue(result.preview)
+        self.assertEqual((result.created, result.updated, result.unchanged), (333, 0, 0))
+        self.assertEqual(len(result.changes), 333)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_preview_uses_the_same_permissions_and_validation_as_import(self):
+        for rows in (
+            [self.row(**{"GSS code": "E12000007"})],
+            [self.row(**{"GSS code": "E61000002"})],
+            [self.row(), self.row()],
+        ):
+            with self.subTest(rows=rows):
+                before = self.snapshot()
+                self.assertEqual(self.errors(rows, preview=True), self.errors(rows))
+                self.assertEqual(self.snapshot(), before)
+        self.user.user_permissions.clear()
+        self.user = User.objects.get(pk=self.user.pk)
+        self.assertEqual(self.errors([self.row()], preview=True), self.errors([self.row()]))
+
+    def test_preview_checks_planned_write_permissions(self):
+        self.user.user_permissions.remove(
+            Permission.objects.get(content_type__app_label="webcaf", codename="add_allowedemaildomain")
+        )
+        self.user = User.objects.get(pk=self.user.pk)
+        before = self.snapshot()
+        rows = [self.row(Domains="new.gov.uk")]
+        self.assertEqual(self.errors(rows, preview=True), self.errors(rows))
+        self.assertIn("webcaf.add_allowedemaildomain", self.errors(rows, preview=True)[0].message)
+        self.assertEqual(self.snapshot(), before)
+
+    def test_import_revalidates_after_preview(self):
+        row = self.row(**{"Organisation": "Greater London Authority", "GSS code": "E61000001"})
+        self.assertEqual(self.import_rows([row], preview=True).created, 1)
+        gla = Organisation.objects.create(name=row["Organisation"], organisation_type="council", gss_code="E61000001")
+        result = self.import_rows([row])
+        self.assertFalse(result.preview)
+        self.assertEqual((result.created, result.updated, result.unchanged), (0, 0, 1))
+        self.assertEqual(result.changes[0].pk, gla.pk)
 
     def test_planning_normalises_each_stored_name_once_not_once_per_csv_row(self):
         organisations = [

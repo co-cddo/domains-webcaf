@@ -9,6 +9,42 @@ Feature: Permitted staff can import councils from CSV
     And enter text "admin" for id "id_password"
     And click button with text "Log in"
 
+  Scenario: Preview GLA and its domain without saving any records
+    When preview this council CSV:
+      """
+      Organisation,GSS code,Type,Domains
+      CSV Test GLA,E61000001,Council,cs868-gla.gov.uk
+      """
+    Then the council import reports "1 would be created, 0 would be updated, 0 unchanged."
+    And the council CSV preview shows GLA without saving
+    And the council CSV upload changed no records
+
+  Scenario: Import GLA as Council and re-import without duplicates or history changes
+    When upload this council CSV:
+      """
+      Organisation,GSS code,Type,Domains
+      CSV Test GLA,E61000001,Council,cs868-gla.gov.uk
+      """
+    Then the council import reports "1 created, 0 updated, 0 unchanged."
+    And the GLA CSV record is stored as Council with its own subtype
+    And the council CSV upload changed no users or profiles
+    When upload this council CSV:
+      """
+      Organisation,GSS code,Type,Domains
+      CSV Test GLA,E61000001,Council,cs868-gla.gov.uk
+      """
+    Then the council import reports "0 created, 0 updated, 1 unchanged."
+    And the council CSV upload changed no records
+
+  Scenario: The London regional code remains invalid for a Council
+    When preview this council CSV:
+      """
+      Organisation,GSS code,Type,Domains
+      CSV Test GLA,E12000007,Council,cs868-gla.gov.uk
+      """
+    Then the council import shows error "E12000007 is not the GSS code"
+    And the council CSV upload changed no records
+
   Scenario: Import councils and combined authorities with shared domains and re-import safely
     When upload this council CSV:
       """

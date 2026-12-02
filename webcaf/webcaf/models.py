@@ -78,8 +78,9 @@ class Organisation(models.Model):
         "E09": "London borough",
         "E10": "County council",
         "E47": "Combined authority",
+        "E61": "Greater London Authority",
     }
-    # Combined authorities are stored as councils; their GSS code identifies them.
+    # Combined authorities and GLA are stored as councils; their GSS code identifies them.
     ORGANISATION_TYPE_CHOICES = [
         ("council", "Council"),
         ("mhclg", "MHCLG"),
@@ -128,7 +129,8 @@ class Organisation(models.Model):
             raise ValidationError(
                 {
                     "gss_code": (
-                        f"{gss_code} is not the GSS code of an English council or combined authority "
+                        f"{gss_code} is not the GSS code of an English council, combined authority or "
+                        "the Greater London Authority "
                         "in the ONS list. Check the code."
                     )
                 }

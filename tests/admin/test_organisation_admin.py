@@ -74,7 +74,8 @@ class OrganisationAdminTest(TestCase):
         self.assertEqual(
             form.errors["gss_code"],
             [
-                "E08000099 is not the GSS code of an English council or combined authority in the ONS list. Check the code."
+                "E08000099 is not the GSS code of an English council, combined authority or "
+                "the Greater London Authority in the ONS list. Check the code."
             ],
         )
 
@@ -154,6 +155,61 @@ class OrganisationAdminCouncilSubtypeTest(TestCase):
         assurer = Organisation(name="Test Assurer", organisation_type="independent-assurer")
         self.assertEqual(self.admin.council_subtype(council), "County council")
         self.assertEqual(self.admin.council_subtype(assurer), "-")
+
+
+class OrganisationAdminGLATest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="gla-admin", is_staff=True)
+        self.user.user_permissions.set(
+            Permission.objects.filter(
+                content_type__app_label="webcaf",
+                codename__in=["add_organisation", "change_organisation", "view_organisation"],
+            )
+        )
+        self.client.force_login(self.user)
+        self.url = reverse("admin:webcaf_organisation_add")
+
+    @staticmethod
+    def data(**overrides):
+        return {
+            "name": "Greater London Authority",
+            "organisation_type": "council",
+            "gss_code": "E61000001",
+            "email_domain_links-TOTAL_FORMS": "0",
+            "email_domain_links-INITIAL_FORMS": "0",
+            "_save": "Save",
+            **overrides,
+        }
+
+    def test_authorised_staff_can_create_and_update_gla_as_council(self):
+        self.assertEqual(self.client.post(self.url, self.data()).status_code, 302)
+        gla = Organisation.objects.get(gss_code="E61000001")
+        self.assertEqual(gla.organisation_type, "council")
+        self.assertEqual(gla.council_subtype, "Greater London Authority")
+        change_url = reverse("admin:webcaf_organisation_change", args=[gla.pk])
+        response = self.client.get(change_url)
+        self.assertContains(response, '<div class="readonly">Greater London Authority</div>', html=True)
+        revision = response.context["adminform"].form["revision"].value()
+        response = self.client.post(change_url, self.data(name="Greater London Authority (GLA)", revision=revision))
+        self.assertEqual(response.status_code, 302)
+        gla.refresh_from_db()
+        self.assertEqual(gla.name, "Greater London Authority (GLA)")
+        self.assertEqual(gla.organisation_type, "council")
+        self.assertEqual(gla.gss_code, "E61000001")
+        self.assertEqual(gla.history.count(), 2)
+        self.assertEqual(gla.history.first().history_user, self.user)
+
+    def test_admin_rejects_london_region_unassigned_gla_and_duplicate_codes(self):
+        for code in ["E12000007", "E61000002"]:
+            with self.subTest(code=code):
+                response = self.client.post(self.url, self.data(gss_code=code))
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(f"{code} is not the GSS code", str(response.context["adminform"].form.errors["gss_code"]))
+        self.assertFalse(Organisation.objects.exists())
+        self.client.post(self.url, self.data())
+        response = self.client.post(self.url, self.data(name="Duplicate GLA"))
+        self.assertIn("already exists", str(response.context["adminform"].form.errors["gss_code"]))
+        self.assertEqual(Organisation.objects.count(), 1)
 
 
 class OrganisationAdminRevisionTest(TestCase):
@@ -274,14 +330,17 @@ class OrganisationAdminImportCSVTest(TestCase):
         self.assertContains(response, "webcaf.add_allowedemaildomain")
         self.assertContains(response, "webcaf.add_organisationemaildomain")
         self.assertContains(response, "webcaf.change_organisation")
-        self.assertContains(response, "Type must be Council, including for combined authorities.")
+        self.assertContains(
+            response, "Type must be Council, including for combined authorities and the Greater London Authority."
+        )
+        self.assertContains(response, "Preview only")
         response = self.client.get(reverse("admin:import-org-csv-template"))
         self.assertEqual(list(csv.reader(StringIO(response.content.decode()))), [list(CSV_HEADERS)])
 
     def test_success_renders_counts_subtypes_and_only_absent_councils(self):
         missing = Organisation.objects.create(name="Missing Council", organisation_type="council", gss_code="E06000002")
         Organisation.objects.create(name="Not a Council", organisation_type="mhclg")
-        response = self.client.post(self.url, {"csv_file": self.upload()})
+        response = self.client.post(self.url, {"action": "import", "csv_file": self.upload()})
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "1 created, 0 updated, 0 unchanged")
         self.assertContains(response, "Organisation created.")
@@ -294,9 +353,58 @@ class OrganisationAdminImportCSVTest(TestCase):
         self.assertEqual(organisation.history.first().history_change_reason, "Council CSV import, row 2")
 
     def test_combined_authority_is_displayed_as_derived_subtype(self):
-        response = self.client.post(self.url, {"csv_file": self.upload([self.row(**{"GSS code": "E47000001"})])})
+        response = self.client.post(
+            self.url, {"action": "import", "csv_file": self.upload([self.row(**{"GSS code": "E47000001"})])}
+        )
         self.assertContains(response, "Combined authority")
         self.assertEqual(Organisation.objects.get().organisation_type, "council")
+
+    def test_gla_is_imported_as_council_with_derived_subtype(self):
+        rows = [self.row(**{"Organisation": "Greater London Authority", "GSS code": "E61000001"})]
+        response = self.client.post(self.url, {"action": "import", "csv_file": self.upload(rows)})
+        self.assertContains(response, "1 created, 0 updated, 0 unchanged")
+        self.assertEqual(response.context["import_result"].changes[0].council_subtype, "Greater London Authority")
+        self.assertEqual(Organisation.objects.get().organisation_type, "council")
+
+    def test_preview_and_missing_action_report_proposals_without_saves(self):
+        rows = [
+            self.row(**{"Organisation": "Greater London Authority", "GSS code": "E61000001", "Domains": "new.gov.uk"})
+        ]
+        for action in [{"action": "preview"}, {}]:
+            with self.subTest(action=action):
+                before = OrganisationImportPermissionTest.snapshot()
+                with self.assertLogs("OrganisationAdmin", level="INFO") as captured:
+                    response = self.client.post(self.url, {**action, "csv_file": self.upload(rows)})
+                self.assertContains(response, "Preview only — nothing saved")
+                self.assertContains(response, "1 would be created, 0 would be updated, 0 unchanged")
+                self.assertContains(response, "Organisation would be created.")
+                self.assertContains(response, "Would create")
+                self.assertNotContains(response, "/None/change/")
+                self.assertIsNone(response.context["import_result"].changes[0].pk)
+                self.assertEqual(OrganisationImportPermissionTest.snapshot(), before)
+                self.assertIn("preview completed", " ".join(captured.output))
+                self.assertNotIn("import completed", " ".join(captured.output))
+
+    def test_preview_links_existing_councils_without_updating_them(self):
+        council = Organisation.objects.create(name="Old Council", organisation_type="council", gss_code="E06000001")
+        before = OrganisationImportPermissionTest.snapshot()
+        response = self.client.post(self.url, {"action": "preview", "csv_file": self.upload()})
+        self.assertContains(response, "0 would be created, 1 would be updated, 0 unchanged")
+        self.assertContains(response, reverse("admin:webcaf_organisation_change", args=[council.pk]))
+        self.assertEqual(OrganisationImportPermissionTest.snapshot(), before)
+
+    def test_unknown_action_is_rejected_without_importing(self):
+        response = self.client.post(self.url, {"action": "unexpected", "csv_file": self.upload()})
+        self.assertContains(response, "Choose Preview only or Validate and import.")
+        self.assertFalse(Organisation.objects.exists())
+
+    def test_preview_rejects_london_regional_code_without_writes(self):
+        response = self.client.post(
+            self.url, {"action": "preview", "csv_file": self.upload([self.row(**{"GSS code": "E12000007"})])}
+        )
+        self.assertContains(response, "E12000007 is not the GSS code")
+        self.assertContains(response, "Nothing was saved")
+        self.assertFalse(Organisation.objects.exists())
 
     def test_missing_upload_is_reported(self):
         self.assertContains(self.client.post(self.url), "Choose a CSV file to upload.")
@@ -304,7 +412,7 @@ class OrganisationAdminImportCSVTest(TestCase):
 
     def test_all_row_errors_are_rendered_without_partial_writes(self):
         rows = [self.row(), self.row(**{"Organisation": "Invalid Council", "GSS code": "bad", "Domains": "bad_domain"})]
-        response = self.client.post(self.url, {"csv_file": self.upload(rows)})
+        response = self.client.post(self.url, {"action": "import", "csv_file": self.upload(rows)})
         self.assertContains(response, "Row 3")
         self.assertContains(response, "Enter a valid GSS code")
         self.assertContains(response, "Enter a valid domain name")
@@ -313,7 +421,9 @@ class OrganisationAdminImportCSVTest(TestCase):
 
     def test_other_organisation_type_cannot_be_reclassified_by_gss_match(self):
         existing = Organisation.objects.create(name="MHCLG", organisation_type="mhclg", gss_code="E06000001")
-        response = self.client.post(self.url, {"csv_file": self.upload([self.row(Domains="new.gov.uk")])})
+        response = self.client.post(
+            self.url, {"action": "import", "csv_file": self.upload([self.row(Domains="new.gov.uk")])}
+        )
         self.assertContains(response, "Only existing Council records can be updated")
         existing.refresh_from_db()
         self.assertEqual(existing.organisation_type, "mhclg")
@@ -322,7 +432,7 @@ class OrganisationAdminImportCSVTest(TestCase):
 
     def test_reconciliation_candidates_link_to_admin_for_manual_review(self):
         existing = self.legacy_council()
-        response = self.client.post(self.url, {"csv_file": self.upload()})
+        response = self.client.post(self.url, {"action": "import", "csv_file": self.upload()})
         self.assertContains(response, "Potential existing Council record without a GSS code")
         self.assertContains(response, reverse("admin:webcaf_organisation_change", args=[existing.pk]))
         existing.refresh_from_db()
@@ -349,7 +459,7 @@ class OrganisationAdminImportCSVTest(TestCase):
         history = existing.history.first()
         self.assertEqual(history.history_user, self.user)
         self.assertEqual(history.gss_code, "E06000001")
-        response = self.client.post(self.url, {"csv_file": self.upload()})
+        response = self.client.post(self.url, {"action": "import", "csv_file": self.upload()})
         self.assertContains(response, "0 created, 0 updated, 1 unchanged")
         self.assertEqual(Organisation.objects.get(gss_code="E06000001").pk, existing.pk)
 
@@ -369,7 +479,8 @@ class OrganisationAdminImportCSVTest(TestCase):
                         self.row(),
                         self.row(**{"Organisation": "New Council", "GSS code": "E06000002", "Domains": "new.gov.uk"}),
                     ]
-                )
+                ),
+                "action": "import",
             },
         )
         self.assertContains(response, "1 created, 0 updated, 1 unchanged")
@@ -381,7 +492,7 @@ class OrganisationAdminImportCSVTest(TestCase):
         legacy = self.legacy_council("Unrelated Legacy Council")
         OrganisationEmailDomain.objects.create(organisation=legacy, domain=domain)
         rows = [self.row(Domains=domain.domain)]
-        response = self.client.post(self.url, {"csv_file": self.upload(rows)})
+        response = self.client.post(self.url, {"action": "import", "csv_file": self.upload(rows)})
         self.assertContains(response, "Potential existing Council record without a GSS code")
         response = self.client.post(
             reverse("admin:webcaf_organisation_add"),
@@ -397,7 +508,7 @@ class OrganisationAdminImportCSVTest(TestCase):
         self.assertEqual(response.status_code, 302)
         council = Organisation.objects.get(gss_code="E06000001")
         self.assertEqual(council.history.first().history_user, self.user)
-        response = self.client.post(self.url, {"csv_file": self.upload(rows)})
+        response = self.client.post(self.url, {"action": "import", "csv_file": self.upload(rows)})
         self.assertContains(response, "0 created, 1 updated, 0 unchanged")
         legacy.refresh_from_db()
         self.assertIsNone(legacy.gss_code)
@@ -412,7 +523,8 @@ class OrganisationAdminImportCSVTest(TestCase):
                     {
                         "csv_file": self.upload(
                             [self.row(**{header: "legacy@test.gov.uk"})], headers=(*CSV_HEADERS, header)
-                        )
+                        ),
+                        "action": "import",
                     },
                 )
                 self.assertContains(response, f"Unsupported columns: {header}.")
@@ -423,7 +535,9 @@ class OrganisationAdminImportCSVTest(TestCase):
                 self.assertFalse(UserProfile.objects.exists())
 
     def test_new_domain_and_link_history_record_the_importing_user(self):
-        response = self.client.post(self.url, {"csv_file": self.upload([self.row(Domains="new.gov.uk")])})
+        response = self.client.post(
+            self.url, {"action": "import", "csv_file": self.upload([self.row(Domains="new.gov.uk")])}
+        )
         self.assertContains(response, "1 created")
         for model in (AllowedEmailDomain, OrganisationEmailDomain):
             self.assertEqual(model.history.first().history_user, self.user)
@@ -432,11 +546,13 @@ class OrganisationAdminImportCSVTest(TestCase):
     def test_import_logs_never_include_emails_or_database_error_details(self):
         email = "private.person@test.gov.uk"
         with self.assertLogs("OrganisationAdmin", level="INFO") as captured:
-            self.client.post(self.url, {"csv_file": self.upload([self.row(**{"Organisation": email})])})
+            self.client.post(
+                self.url, {"action": "import", "csv_file": self.upload([self.row(**{"Organisation": email})])}
+            )
         self.assertNotIn(email, " ".join(captured.output))
         with patch.object(Organisation, "save", side_effect=IntegrityError(f"Failing row contains {email}")):
             with self.assertLogs("OrganisationAdmin", level="WARNING") as captured:
-                response = self.client.post(self.url, {"csv_file": self.upload([self.row()])})
+                response = self.client.post(self.url, {"action": "import", "csv_file": self.upload([self.row()])})
         self.assertContains(response, "Nothing was saved")
         self.assertNotContains(response, email)
         self.assertNotIn(email, " ".join(captured.output))
@@ -449,7 +565,8 @@ class OrganisationAdminImportCSVTest(TestCase):
                 {
                     "csv_file": self.upload(
                         [self.row(**{"Contact email": email})], headers=(*CSV_HEADERS, "Contact email")
-                    )
+                    ),
+                    "action": "import",
                 },
             )
         self.assertContains(response, "Nothing was saved")
@@ -480,7 +597,10 @@ class OrganisationImportPermissionTest(TestCase):
         writer.writerows(rows)
         return self.client.post(
             self.upload_url,
-            {"csv_file": SimpleUploadedFile("councils.csv", buffer.getvalue().encode(), content_type="text/csv")},
+            {
+                "action": "import",
+                "csv_file": SimpleUploadedFile("councils.csv", buffer.getvalue().encode(), content_type="text/csv"),
+            },
         )
 
     @staticmethod

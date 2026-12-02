@@ -63,7 +63,7 @@ class CouncilRow:
 
 @dataclass
 class OrganisationChange:
-    pk: int
+    pk: int | None
     name: str
     gss_code: str
     council_subtype: str | None
@@ -78,6 +78,7 @@ class ImportResult:
     unchanged: int = 0
     changes: list[OrganisationChange] = field(default_factory=list)
     missing_organisations: list[Organisation] = field(default_factory=list)
+    preview: bool = False
 
 
 @dataclass
@@ -224,7 +225,10 @@ def _organisation_form(row, existing, form_class, issues, organisation_names):
     if not form.errors.get("organisation_type") and Organisation.get_type_id(row.type_label) != "council":
         issues.append(
             ImportIssue(
-                row.number, "Type", "Only Council rows can be imported. Combined authorities must also use Council."
+                row.number,
+                "Type",
+                "Only Council rows can be imported. Combined authorities and the Greater London Authority "
+                "must also use Council.",
             )
         )
     return form.instance
@@ -361,8 +365,6 @@ def _permission_issues(planned, user):
 
 
 def _save_plan(planned, organisations, user):
-    result = ImportResult()
-    imported_ids = set()
     saved_domains = {}
     for plan in planned:
         organisation = plan.organisation
@@ -379,12 +381,23 @@ def _save_plan(planned, organisations, user):
             link._change_reason = f"Council CSV import, row {plan.row.number}"
             link.full_clean()
             link.save()
+    return _summarise_plan(planned, organisations)
+
+
+def _summarise_plan(planned, organisations, *, preview=False):
+    result = ImportResult(preview=preview)
+    imported_ids = set()
+    for plan in planned:
+        organisation = plan.organisation
+        details = plan.details
         if plan.is_new:
             result.created += 1
-            action = "Created"
+            action = "Would create" if preview else "Created"
+            if preview:
+                details = ["Organisation would be created.", *details[1:]]
         elif plan.details:
             result.updated += 1
-            action = "Updated"
+            action = "Would update" if preview else "Updated"
         else:
             result.unchanged += 1
             action = "Unchanged"
@@ -396,7 +409,7 @@ def _save_plan(planned, organisations, user):
                 organisation.gss_code,
                 organisation.council_subtype,
                 action,
-                plan.details,
+                details,
             )
         )
     result.missing_organisations = sorted(
@@ -472,8 +485,8 @@ def _lock_import_state(rows):
     return organisations, domains, links
 
 
-def import_organisations(upload, *, user, form_class=OrganisationAdminForm):
-    """Import only after every row passes validation; never expose database errors."""
+def import_organisations(upload, *, user, form_class=OrganisationAdminForm, preview=False):
+    """Validate every row, then either report the plan without saves or import it atomically."""
     if not user.is_active or not user.is_staff or not user.has_perm("webcaf.add_organisation"):
         raise OrganisationImportError(
             [ImportIssue(None, "Permissions", "An active staff account with webcaf.add_organisation is required.")]
@@ -491,6 +504,8 @@ def import_organisations(upload, *, user, form_class=OrganisationAdminForm):
             issues.extend(_permission_issues(planned, user))
             if issues:
                 raise OrganisationImportError(issues)
+            if preview:
+                return _summarise_plan(planned, organisations, preview=True)
             return _save_plan(planned, organisations, user)
     except (IntegrityError, OperationalError, ValidationError):
         # Do not include the exception or traceback: PostgreSQL may include a

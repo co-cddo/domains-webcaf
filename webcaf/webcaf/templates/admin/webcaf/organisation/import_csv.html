@@ -26,8 +26,14 @@
     {% endif %}
     {% if import_result %}
         <div class="module">
-            <h2>Import results</h2>
-            <p>{{ import_result.created }} created, {{ import_result.updated }} updated, {{ import_result.unchanged }} unchanged.</p>
+            {% if import_result.preview %}
+                <h2>Preview only — nothing saved</h2>
+                <p>{{ import_result.created }} would be created, {{ import_result.updated }} would be updated, {{ import_result.unchanged }} unchanged.</p>
+                <p>This preview is a point-in-time check, not dataset approval. To import an approved file, select it again and choose “Validate and import”. It will be validated again against the current records.</p>
+            {% else %}
+                <h2>Import results</h2>
+                <p>{{ import_result.created }} created, {{ import_result.updated }} updated, {{ import_result.unchanged }} unchanged.</p>
+            {% endif %}
             <table>
                 <caption>Organisations processed in this upload</caption>
                 <thead>
@@ -42,7 +48,13 @@
                 <tbody>
                     {% for change in import_result.changes %}
                         <tr>
-                            <td><a href="{% url 'admin:webcaf_organisation_change' change.pk %}">{{ change.name }}</a></td>
+                            <td>
+                                {% if change.pk %}
+                                    <a href="{% url 'admin:webcaf_organisation_change' change.pk %}">{{ change.name }}</a>
+                                {% else %}
+                                    {{ change.name }}
+                                {% endif %}
+                            </td>
                             <td>{{ change.gss_code }}</td>
                             <td>{{ change.council_subtype }}</td>
                             <td>{{ change.action }}</td>
@@ -81,7 +93,8 @@
         <p>CSV schema: <code>{{ csv_headers|join:", " }}</code></p>
         <p>Required columns and values: {{ required_headers|join:", " }}.</p>
         <p>Optional columns: {{ optional_headers|join:", " }}. Blank optional values preserve existing data.</p>
-        <p>Type must be Council, including for combined authorities. The GSS code must be in the official ONS list; council subtype is derived automatically, as in Django Admin.</p>
+        <p>Type must be Council, including for combined authorities and the Greater London Authority. The GSS code must be in the accepted ONS code list; council subtype is derived automatically, as in Django Admin.</p>
+        <p>Use Preview only to validate the file and see proposed changes without saving organisations, domains, associations or history. Preview checks the same permissions as an import. Pressing Enter defaults to preview.</p>
         <p>Separate multiple domains with semicolons. Missing allowed email domains are created and linked to each council.</p>
         <p><strong>Only upload approved domains and council associations:</strong> adding a domain affects sign-in eligibility. Both must be reviewed and approved through dataset sign-off before the CS-459 import.</p>
         <p>Dataset approval is an operational check, not a separate approval workflow within WebCAF.</p>
@@ -100,7 +113,8 @@
             {% csrf_token %}
             <label for="csv_file">Council CSV file</label>
             <input type="file" id="csv_file" name="csv_file" accept=".csv" required>
-            <button type="submit" class="button">Validate and import</button>
+            <button type="submit" name="action" value="preview" class="button">Preview only</button>
+            <button type="submit" name="action" value="import" class="button">Validate and import</button>
         </form>
     </div>
 {% endblock %}

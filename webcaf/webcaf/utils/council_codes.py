@@ -1,4 +1,4 @@
-"""The official ONS GSS codes of English councils and combined authorities.
+"""The accepted ONS GSS codes of English councils, combined authorities and GLA.
 
 The list is kept in ``webcaf/webcaf/data/council_gss_codes.csv``; docs/ORGANISATION_TYPES.md
 names the ONS datasets it comes from and how to update it.

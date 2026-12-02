@@ -2,7 +2,8 @@
 
 ## Purpose
 
-The Django Admin import creates and updates Council organisations by GSS code, including combined authorities.
+The Django Admin import creates and updates Council organisations by GSS code, including combined authorities and
+the Greater London Authority (GLA).
 It does not create or update users, user profiles, memberships or roles. User onboarding is handled separately.
 MHCLG and Independent assurer organisations remain managed in Django Admin, outside this council import.
 
@@ -11,7 +12,7 @@ MHCLG and Independent assurer organisations remain managed in Django Admin, outs
 Open `/admin/webcaf/organisation/` and select **Import councils from CSV**. A template is available on that page or
 at `/admin/webcaf/organisation/import-org-csv-template/`.
 
-The upload page, upload action and template download require an active staff account with
+The upload page, preview/import actions and template download require an active staff account with
 `webcaf.add_organisation`. Staff without it are refused and do not see the import link. Opening the page does not
 authorise every possible CSV write. The complete plan is checked before anything is saved:
 
@@ -33,16 +34,20 @@ when called outside the upload view.
 Organisation,GSS code,Type,Domains
 Example Council,E06000001,Council,example.gov.uk;shared.gov.uk
 Example Combined Authority,E47000001,Council,shared.gov.uk
+Greater London Authority,E61000001,Council,
 ```
 
 - `Organisation`: required name, validated using the organisation Admin form.
-- `GSS code`: required, unique and in the official ONS list accepted by Django Admin.
-- `Type`: required; the exact label `Council`, including combined authorities.
+- `GSS code`: required, unique and in the accepted ONS code list used by Django Admin.
+- `Type`: required; the exact label `Council`, including combined authorities and GLA.
 - `Domains`: optional column and value; semicolon-separated domains, added to the organisation's links.
 
-Combined authority is a **derived council subtype**, not a CSV type value. The importer displays the subtype from
-`Organisation.council_subtype` without storing it or maintaining a separate mapping. See
-[Organisation types](ORGANISATION_TYPES.md) for subtype rules, the official code list and how to update it.
+Combined authority and Greater London Authority are **derived council subtypes**, not CSV type values.
+GLA uses `E61000001`, whose `E61` prefix derives the subtype **Greater London Authority**. The London regional code
+`E12000007` remains invalid, as do unassigned `E61` codes: a supported prefix does not bypass the accepted-code lookup.
+The importer displays the subtype from `Organisation.council_subtype` without storing it or maintaining a separate
+mapping. See
+[Organisation types](ORGANISATION_TYPES.md) for subtype rules, the accepted code list and how to update it.
 
 Header order does not matter. All three required columns must be present; `Domains` may be omitted. The downloadable
 template includes all four columns. Missing, unexpected, duplicate and unsupported headers are identified explicitly,
@@ -65,9 +70,26 @@ importer never silently changes another organisation's type, overwrites its GSS 
 A new GSS code identifies a possible new council, subject to the reconciliation checks below. Duplicate GSS codes
 or names in a file reject the entire import. Name comparison for duplicate detection and reconciliation ignores case
 and repeated whitespace. Name conflicts with other organisations are rejected. Each proposed organisation is
-validated by the same form as Django Admin, including the official GSS code list, name length and uniqueness.
+validated by the same form as Django Admin, including the accepted GSS code list, name length and uniqueness.
 The shared Admin/import form also rejects names matching another record after this normalisation, while allowing
 the current record to retain its own name or change its display capitalisation/spacing.
+
+## Preview and import
+
+The upload page offers two explicit actions:
+
+- **Preview only** validates the complete file using the same matching, reconciliation, domain and planned-write
+  permission checks as an import. It reports proposed creates, updates, unchanged rows, derived subtypes and existing
+  councils absent from the file. It does not save organisations, allowed email domains, associations or history.
+- **Validate and import** validates the complete file again against current records and applies the changes in one
+  transaction. Only use this action after the dataset, domains and their council associations have been approved.
+
+The preview is a point-in-time check, not dataset approval or a reservation of the proposed changes. To import after
+preview, select the approved file again and choose **Validate and import**. Changes to existing records since the
+preview may affect validation, matching and the resulting counts.
+
+Submitting without an action defaults to preview, including when pressing Enter in the upload form. Tools posting to
+the upload URL must supply `action=import` to save; `action=preview` validates without saving. Unknown actions are rejected.
 
 ## Domain imports and sign-in eligibility
 
@@ -77,8 +99,8 @@ CS-459 import takes place. This is an **operational check**, not a separate appr
 importer has no approval model or CSV approval flag, and uploading a file is not itself domain approval.
 
 The application enforces the model permissions listed above so that the importer cannot bypass the existing Django
-Admin domain-management controls. Importing staff must ensure the uploaded data has already received dataset
-sign-off; a domain's presence in the file is not evidence of approval.
+Admin domain-management controls. Before choosing **Validate and import**, staff must ensure the uploaded data has
+received dataset sign-off; a domain's presence in the file or a successful preview is not evidence of approval.
 
 The importer validates all supplied domains, creates missing allowed email domains once and links them to the
 councils. Domain and link history records identify the importing staff member and CSV row. Domain behaviour is:
@@ -157,7 +179,7 @@ introduced.
 A validation, lock or persistence failure rolls back the whole import, including newly created domains, links,
 councils and their history. Database sequences may advance even when their transaction is rolled back.
 
-After success the page shows:
+After a successful import the page shows:
 
 - Councils created, updated and unchanged. Adding a domain link counts as a council update.
 - Per-council changes, linked domains and derived council subtypes.
@@ -171,8 +193,9 @@ logging withholds queries containing `@` through a dedicated database console ha
 from child loggers such as `django.db.backends.schema`. Application console logging uses a separate handler and is
 not suppressed by this SQL-specific filter.
 
-Refreshing a successful POST re-runs validation and import, but an identical upload is idempotent. There is no
-persistent uploaded-file storage, automatic reconciliation workflow or new import-job model.
+Refreshing a successful import POST re-runs validation and import, but an identical upload is idempotent. Refreshing a
+preview POST only re-runs preview and never imports the file. There is no persistent uploaded-file storage, automatic
+reconciliation workflow or new import-job model.
 
 ## Before live use
 
@@ -181,8 +204,9 @@ persistent uploaded-file storage, automatic reconciliation workflow or new impor
 - Verify that the importing staff have the permissions required for the file's planned writes.
 - Confirm that manual reconciliation with existing Django Admin history and the documented candidate rules meets
   AC14's review and audit requirements.
-- Resolve source-dataset discrepancies before the CS-459 import. GLA codes `E12000007` and `E61000001` are not in
-  the official council list and are rejected, as in Django Admin. Do not bypass validation or invent a new type.
+- Resolve source-dataset discrepancies before the CS-459 import. GLA must use its accepted organisation code
+  `E61000001` and type `Council`; the London regional code `E12000007` is rejected, as in Django Admin. Do not bypass
+  validation or invent a new type. Preview the complete 333-row draft without saving before the approved import.
 - CS-680 migrations remove contact, parent and generated-reference fields. Do not restore these fields or run the
   removal migrations against an existing database without the required operational approval. Sandbox resets,
   profile deletions and export-bucket cleanup are separate operations, not part of this importer.

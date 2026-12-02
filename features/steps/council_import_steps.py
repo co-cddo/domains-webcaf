@@ -29,9 +29,11 @@ def clear_council_import_fixtures(context):
         from webcaf.webcaf.models import AllowedEmailDomain, Organisation
 
         Organisation.objects.filter(
-            name__in=["CSV Test Council", "CSV Renamed Council", "CSV Test Combined Authority"]
+            name__in=["CSV Test Council", "CSV Renamed Council", "CSV Test Combined Authority", "CSV Test GLA"]
         ).delete()
-        AllowedEmailDomain.objects.filter(domain__in=["cs681-shared.gov.uk", "cs681-new.gov.uk"]).delete()
+        AllowedEmailDomain.objects.filter(
+            domain__in=["cs681-shared.gov.uk", "cs681-new.gov.uk", "cs868-gla.gov.uk"]
+        ).delete()
 
     run_async_orm(clear)
 
@@ -54,7 +56,7 @@ def set_council_import_permissions(context, permissions):
 
 
 @when("upload this council CSV:")
-def upload_council_csv(context):
+def upload_council_csv(context, *, preview=False):
     context.csv_before_upload = run_async_orm(import_snapshot)
     context.page.goto(context.config.userdata["base_url"] + "/admin/webcaf/organisation/import-org-csv/")
     context.page.locator("#csv_file").set_input_files(
@@ -64,7 +66,34 @@ def upload_council_csv(context):
             "buffer": context.text.encode("utf-8"),
         }
     )
-    context.page.get_by_role("button", name="Validate and import").click()
+    context.page.get_by_role("button", name="Preview only" if preview else "Validate and import", exact=True).click()
+
+
+@when("preview this council CSV:")
+def preview_council_csv(context):
+    upload_council_csv(context, preview=True)
+
+
+@then("the GLA CSV record is stored as Council with its own subtype")
+def check_imported_gla(context):
+    def check():
+        from webcaf.webcaf.models import Organisation
+
+        gla = Organisation.objects.get(gss_code="E61000001")
+        assert gla.name == "CSV Test GLA"
+        assert gla.organisation_type == "council"
+        assert gla.council_subtype == "Greater London Authority"
+
+    run_async_orm(check)
+    expect(context.page.get_by_role("cell", name="Greater London Authority", exact=True)).to_be_visible()
+
+
+@then("the council CSV preview shows GLA without saving")
+def check_gla_preview(context):
+    expect(context.page.get_by_role("heading", name="Preview only — nothing saved", exact=True)).to_be_visible()
+    expect(context.page.get_by_role("cell", name="Greater London Authority", exact=True)).to_be_visible()
+    expect(context.page.get_by_role("cell", name="Would create", exact=True)).to_be_visible()
+    expect(context.page.get_by_role("link", name="CSV Test GLA", exact=True)).to_have_count(0)
 
 
 @then('the council import reports "{summary}"')

@@ -544,24 +544,37 @@ class OrganisationAdmin(OptionalFieldsAdminMixin, SimpleHistoryAdmin):  # type: 
         self._check_import_permission(request)
         issues, result = [], None
         if request.method == "POST":
+            action = request.POST.get("action", "preview")
             upload = request.FILES.get("csv_file")
-            if upload is None:
+            if action not in {"preview", "import"}:
+                issues = [ImportIssue(None, "Action", "Choose Preview only or Validate and import.")]
+            elif upload is None:
                 issues = [ImportIssue(None, "File", "Choose a CSV file to upload.")]
             else:
                 try:
                     # Browser revisions/locks belong only to Admin edits. The importer
                     # has already reserved the complete identity batch before validation.
-                    result = import_organisations(upload, user=request.user, form_class=OrganisationAdminForm)
+                    result = import_organisations(
+                        upload, user=request.user, form_class=OrganisationAdminForm, preview=action == "preview"
+                    )
                 except OrganisationImportError as error:
                     issues = error.issues
-                    self.logger.warning("Council CSV import rejected; no changes saved")
+                    self.logger.warning("Council CSV %s rejected; no changes saved", action)
                 else:
-                    summary = (
-                        f"Organisations: {result.created} created, {result.updated} updated, "
-                        f"{result.unchanged} unchanged."
-                    )
-                    self.message_user(request, summary, messages.SUCCESS)
-                    self.logger.info("Council CSV import completed: %s", summary)
+                    if result.preview:
+                        summary = (
+                            f"Preview only — nothing saved. Organisations: {result.created} would be created, "
+                            f"{result.updated} would be updated, {result.unchanged} unchanged."
+                        )
+                        self.message_user(request, summary, messages.INFO)
+                        self.logger.info("Council CSV preview completed: %s", summary)
+                    else:
+                        summary = (
+                            f"Organisations: {result.created} created, {result.updated} updated, "
+                            f"{result.unchanged} unchanged."
+                        )
+                        self.message_user(request, summary, messages.SUCCESS)
+                        self.logger.info("Council CSV import completed: %s", summary)
 
         opts = self.model._meta
         context = {

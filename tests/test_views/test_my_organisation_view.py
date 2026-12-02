@@ -28,6 +28,16 @@ class MyOrganisationViewTest(BaseViewTest):
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "Council subtype")
 
+    def test_shows_greater_london_authority_subtype(self):
+        self.test_organisation.organisation_type = "council"
+        self.test_organisation.gss_code = "E61000001"
+        self.test_organisation.save()
+
+        response = self.get_my_organisation()
+
+        self.assertContains(response, "Council subtype")
+        self.assertContains(response, "Greater London Authority")
+
     def test_does_not_show_contact_details_or_change_links(self):
         response = self.get_my_organisation()
 
