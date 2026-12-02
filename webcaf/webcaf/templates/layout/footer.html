@@ -1,13 +1,14 @@
 {# The footer shown on every page, signed in or signed out. Included by base.html. #}
 <footer class="govuk-footer">
     <div class="govuk-width-container">
+        {% include "layout/govuk_crown.html" %}
         <div class="govuk-footer__meta">
             <div class="govuk-footer__meta-item govuk-footer__meta-item--grow">
                 <h2 class="govuk-visually-hidden">Support links</h2>
                 <ul class="govuk-footer__inline-list">
                     <li class="govuk-footer__inline-list-item">
-                        <a class="govuk-footer__link" href="{% url 'privacy' %}">
-                            Privacy
+                        <a class="govuk-footer__link" href="{% url 'help' %}">
+                            Get help
                         </a>
                     </li>
                     <li class="govuk-footer__inline-list-item">
@@ -21,13 +22,8 @@
                         </a>
                     </li>
                     <li class="govuk-footer__inline-list-item">
-                        <a class="govuk-footer__link" href="{% url 'data-usage-policy' %}">
-                            Data usage policy
-                        </a>
-                    </li>
-                    <li class="govuk-footer__inline-list-item">
-                        <a class="govuk-footer__link" href="{% url 'help' %}">
-                            Help
+                        <a class="govuk-footer__link" href="{% url 'privacy' %}">
+                            Privacy notice
                         </a>
                     </li>
                 </ul>

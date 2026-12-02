@@ -35,12 +35,6 @@ class SignedOutLayoutTest(TestCase):
         self.assertNotContains(response, "UK Government Security")
         self.assertNotContains(response, 'href="https://security.gov.uk"')
 
-    def test_footer_is_shown(self):
-        response = self.client.get(reverse("index"))
-
-        self.assertContains(response, '<footer class="govuk-footer">')
-        self.assertContains(response, "Open Government Licence v3.0")
-
     def test_error_page_without_a_request_still_shows_the_service_name(self):
         # Django renders the 500 page with no request, so nothing may depend on one.
         html = render_to_string("500.html")
@@ -196,3 +190,54 @@ class SignedInLayoutTest(BaseViewTest):
 
         self.assertContains(response, "noprofile@example.gov.uk")
         self.assertNotContains(response, "&middot;")
+
+
+class FooterTest(BaseViewTest):
+    LINKS = [
+        ("help", "Get help"),
+        ("cookies", "Cookies"),
+        ("accessibility", "Accessibility statement"),
+        ("privacy", "Privacy notice"),
+    ]
+
+    def footer_of(self, response):
+        html = response.content.decode()
+        return html[html.index('<footer class="govuk-footer">') : html.index("</footer>")]
+
+    def assert_footer(self, response):
+        footer = self.footer_of(response)
+
+        positions = []
+        for url_name, text in self.LINKS:
+            link = f'<a class="govuk-footer__link" href="{reverse(url_name)}">'
+            self.assertIn(link, footer)
+            self.assertIn(text, footer)
+            positions.append(footer.index(link))
+        self.assertEqual(positions, sorted(positions), "footer links are out of order")
+        self.assertEqual(footer.count("govuk-footer__inline-list-item"), len(self.LINKS))
+
+        self.assertIn("govuk-footer__crown", footer)
+        self.assertIn("Open Government Licence v3.0", footer)
+        self.assertIn("© Crown copyright", footer)
+        self.assertNotIn("Data usage policy", footer)
+
+    def test_signed_out_footer(self):
+        self.assert_footer(self.client.get(reverse("index")))
+
+    def test_signed_in_footer(self):
+        client, _ = self._login_with_role("organisation_lead", self.test_organisation)
+
+        self.assert_footer(client.get(reverse("my-account")))
+
+    def test_footer_is_the_same_signed_in_and_signed_out(self):
+        client, _ = self._login_with_role("organisation_lead", self.test_organisation)
+
+        signed_out = self.footer_of(self.client.get(reverse("index")))
+        signed_in = self.footer_of(client.get(reverse("my-account")))
+
+        self.assertEqual(signed_out, signed_in)
+
+    def test_footer_links_open(self):
+        for url_name, _ in self.LINKS:
+            with self.subTest(link=url_name):
+                self.assertEqual(self.client.get(reverse(url_name)).status_code, 200)
