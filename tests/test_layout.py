@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib.auth.models import User
 from django.template.loader import render_to_string
 from django.test import TestCase
@@ -192,52 +193,81 @@ class SignedInLayoutTest(BaseViewTest):
         self.assertNotContains(response, "&middot;")
 
 
-class FooterTest(BaseViewTest):
-    LINKS = [
-        ("help", "Get help"),
-        ("cookies", "Cookies"),
-        ("accessibility", "Accessibility statement"),
-        ("privacy", "Privacy notice"),
-    ]
+ALL_FOOTER_LINKS_ON = {"FOOTER_ACCESSIBILITY_STATEMENT_ENABLED": True, "FOOTER_PRIVACY_NOTICE_ENABLED": True}
 
+
+class FooterTest(BaseViewTest):
     def footer_of(self, response):
         html = response.content.decode()
         return html[html.index('<footer class="govuk-footer">') : html.index("</footer>")]
 
-    def assert_footer(self, response):
+    def footer_links(self, response):
+        return [(link["label"], link["url"]) for link in response.context["links"]]
+
+    def test_only_get_help_and_cookies_show_by_default(self):
+        response = self.client.get(reverse("index"))
         footer = self.footer_of(response)
 
-        positions = []
-        for url_name, text in self.LINKS:
-            link = f'<a class="govuk-footer__link" href="{reverse(url_name)}">'
-            self.assertIn(link, footer)
-            self.assertIn(text, footer)
-            positions.append(footer.index(link))
-        self.assertEqual(positions, sorted(positions), "footer links are out of order")
-        self.assertEqual(footer.count("govuk-footer__inline-list-item"), len(self.LINKS))
+        self.assertEqual(self.footer_links(response), [("Get help", reverse("help")), ("Cookies", reverse("cookies"))])
+        self.assertEqual(footer.count("govuk-footer__inline-list-item"), 2)
+        self.assertNotIn("Accessibility statement", footer)
+        self.assertNotIn("Privacy notice", footer)
+
+    def test_each_flag_switches_on_its_own_link(self):
+        with self.settings(FOOTER_ACCESSIBILITY_STATEMENT_ENABLED=True):
+            labels = [label for label, _ in self.footer_links(self.client.get(reverse("index")))]
+            self.assertEqual(labels, ["Get help", "Cookies", "Accessibility statement"])
+
+        with self.settings(FOOTER_PRIVACY_NOTICE_ENABLED=True):
+            labels = [label for label, _ in self.footer_links(self.client.get(reverse("index")))]
+            self.assertEqual(labels, ["Get help", "Cookies", "Privacy notice"])
+
+    def test_all_four_links_show_in_order_when_both_flags_are_on(self):
+        with self.settings(**ALL_FOOTER_LINKS_ON):
+            response = self.client.get(reverse("index"))
+
+        self.assertEqual(
+            self.footer_links(response),
+            [
+                ("Get help", reverse("help")),
+                ("Cookies", reverse("cookies")),
+                ("Accessibility statement", reverse("accessibility")),
+                ("Privacy notice", reverse("privacy")),
+            ],
+        )
+        footer = self.footer_of(response)
+        for label, url in self.footer_links(response):
+            self.assertIn(f'<a class="govuk-footer__link" href="{url}">{label}</a>', footer)
+
+    def test_flags_are_off_unless_the_environment_sets_them(self):
+        self.assertFalse(settings.FOOTER_ACCESSIBILITY_STATEMENT_ENABLED)
+        self.assertFalse(settings.FOOTER_PRIVACY_NOTICE_ENABLED)
+
+    def test_footer_has_the_crown_licence_and_copyright(self):
+        footer = self.footer_of(self.client.get(reverse("index")))
 
         self.assertIn("govuk-footer__crown", footer)
         self.assertIn("Open Government Licence v3.0", footer)
         self.assertIn("© Crown copyright", footer)
         self.assertNotIn("Data usage policy", footer)
 
-    def test_signed_out_footer(self):
-        self.assert_footer(self.client.get(reverse("index")))
-
-    def test_signed_in_footer(self):
-        client, _ = self._login_with_role("organisation_lead", self.test_organisation)
-
-        self.assert_footer(client.get(reverse("my-account")))
-
     def test_footer_is_the_same_signed_in_and_signed_out(self):
         client, _ = self._login_with_role("organisation_lead", self.test_organisation)
 
-        signed_out = self.footer_of(self.client.get(reverse("index")))
-        signed_in = self.footer_of(client.get(reverse("my-account")))
+        for flags in [{}, ALL_FOOTER_LINKS_ON]:
+            with self.subTest(flags=flags), self.settings(**flags):
+                signed_out = self.footer_of(self.client.get(reverse("index")))
+                signed_in = self.footer_of(client.get(reverse("my-account")))
 
-        self.assertEqual(signed_out, signed_in)
+                self.assertEqual(signed_out, signed_in)
 
-    def test_footer_links_open(self):
-        for url_name, _ in self.LINKS:
-            with self.subTest(link=url_name):
+    def test_footer_shows_on_the_error_page_rendered_without_a_request(self):
+        html = render_to_string("500.html")
+
+        self.assertIn("Get help", html)
+        self.assertIn("Cookies", html)
+
+    def test_footer_pages_open(self):
+        for url_name in ["help", "cookies", "accessibility", "privacy"]:
+            with self.subTest(page=url_name):
                 self.assertEqual(self.client.get(reverse(url_name)).status_code, 200)

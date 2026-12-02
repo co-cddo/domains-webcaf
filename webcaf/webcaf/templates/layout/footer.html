@@ -1,4 +1,5 @@
 {# The footer shown on every page, signed in or signed out. Included by base.html. #}
+{% load layout_tags %}
 <footer class="govuk-footer">
     <div class="govuk-width-container">
         {% include "layout/govuk_crown.html" %}
@@ -6,26 +7,12 @@
             <div class="govuk-footer__meta-item govuk-footer__meta-item--grow">
                 <h2 class="govuk-visually-hidden">Support links</h2>
                 <ul class="govuk-footer__inline-list">
-                    <li class="govuk-footer__inline-list-item">
-                        <a class="govuk-footer__link" href="{% url 'help' %}">
-                            Get help
-                        </a>
-                    </li>
-                    <li class="govuk-footer__inline-list-item">
-                        <a class="govuk-footer__link" href="{% url 'cookies' %}">
-                            Cookies
-                        </a>
-                    </li>
-                    <li class="govuk-footer__inline-list-item">
-                        <a class="govuk-footer__link" href="{% url 'accessibility' %}">
-                            Accessibility statement
-                        </a>
-                    </li>
-                    <li class="govuk-footer__inline-list-item">
-                        <a class="govuk-footer__link" href="{% url 'privacy' %}">
-                            Privacy notice
-                        </a>
-                    </li>
+                    {% footer_links as links %}
+                    {% for link in links %}
+                        <li class="govuk-footer__inline-list-item">
+                            <a class="govuk-footer__link" href="{{ link.url }}">{{ link.label }}</a>
+                        </li>
+                    {% endfor %}
                 </ul>
                 <svg aria-hidden="true" focusable="false" class="govuk-footer__licence-logo"
                      xmlns="http://www.w3.org/2000/svg" viewBox="0 0 483.2 195.7" height="17" width="41">

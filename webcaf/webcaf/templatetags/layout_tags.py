@@ -1,4 +1,5 @@
 from django import template
+from django.conf import settings
 from django.urls import reverse
 
 from webcaf.webcaf.utils.navigation import navigation_items_for
@@ -58,4 +59,24 @@ def navigation_items(context) -> list[dict[str, object]]:
     return [
         {"label": item.label, "url": reverse(item.url_name), "active": item.is_current(current_view_name)}
         for item in navigation_items_for(SessionUtil.get_current_user_profile(request))
+    ]
+
+
+# The footer links, in order: label, named URL, and the setting that must be
+# on for the link to show (None: always shown).
+FOOTER_LINKS: tuple[tuple[str, str, str | None], ...] = (
+    ("Get help", "help", None),
+    ("Cookies", "cookies", None),
+    ("Accessibility statement", "accessibility", "FOOTER_ACCESSIBILITY_STATEMENT_ENABLED"),
+    ("Privacy notice", "privacy", "FOOTER_PRIVACY_NOTICE_ENABLED"),
+)
+
+
+@register.simple_tag()
+def footer_links() -> list[dict[str, str]]:
+    """The footer links to show, leaving out any whose feature flag is off."""
+    return [
+        {"label": label, "url": reverse(url_name)}
+        for label, url_name, flag in FOOTER_LINKS
+        if flag is None or getattr(settings, flag, False)
     ]

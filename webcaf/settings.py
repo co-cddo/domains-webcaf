@@ -534,6 +534,11 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 # Only send emails for staging and prod environments
 SEND_ASSESSMENT_COMPLETION_EMAILS = ENVIRONMENT in ["staging", "prod"]
 
+# Footer links that stay hidden until the content of their page is approved.
+# Both must be switched on before public beta (see docs/FOOTER_LINKS.md).
+FOOTER_ACCESSIBILITY_STATEMENT_ENABLED = env.bool("FOOTER_ACCESSIBILITY_STATEMENT_ENABLED", default=False)
+FOOTER_PRIVACY_NOTICE_ENABLED = env.bool("FOOTER_PRIVACY_NOTICE_ENABLED", default=False)
+
 # The CAF framework a new assessment starts on. WebCAF supports both
 # CAF 3.2 and CAF 4.0; this is the default, not the version of WebCAF.
 DEFAULT_CAF_FRAMEWORK = "caf40"
