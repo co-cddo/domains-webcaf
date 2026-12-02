@@ -276,7 +276,10 @@ class OrganisationEmailDomainAdminPermissionTest(TestCase):
         }
 
     def organisation_change_data(self):
+        url = reverse("admin:webcaf_organisation_change", args=[self.organisation.pk])
+        revision = self.client.get(url).context["adminform"].form["revision"].value()
         return {
+            "revision": revision,
             "name": self.organisation.name,
             "gss_code": self.organisation.gss_code,
             "organisation_type": self.organisation.organisation_type,

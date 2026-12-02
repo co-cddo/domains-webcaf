@@ -253,6 +253,11 @@ Targeted Improvement Plan views use `BaseTipMixin` in `webcaf/webcaf/tip/util.py
 are read-only for everyone. The model restricts approval and rejection to Django staff users. In Django admin, either
 the `can_approve_tip` or `can_reject_tip` permission currently grants access to both actions.
 
+## Analytics export
+
+See [Data export](docs/DATA_EXPORT.md) for the analytics JSON structure, identifiers, S3 object paths, and
+compatibility notes.
+
 ## Environment operations
 
 Deployment procedures, AWS account bootstrapping, environment secrets, releases, and rollback instructions belong in

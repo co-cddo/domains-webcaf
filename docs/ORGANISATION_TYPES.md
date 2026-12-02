@@ -60,8 +60,8 @@ When ONS publishes new codes (usually each April, and after any local government
 ## Organisation identifier
 
 Organisations have no generated reference. The organisation id (the database primary key) identifies an organisation
-wherever an identifier is needed: in the Django Admin list, in the `Organisation ID` column of the organisation CSV
-import, and in the data export file name.
+wherever an internal identifier is needed: in the Django Admin list and in the data export file name. The council
+CSV import matches councils by GSS code, not by an `Organisation ID` or generated-reference column.
 
 ## Data export changes (CS-680)
 

@@ -228,6 +228,9 @@ LOGGING = {
         "request_context": {
             "()": "webcaf.logging_filters.RequestLogFilter",
         },
+        "exclude_email_queries": {
+            "()": "webcaf.logging_filters.ExcludeEmailQueriesFilter",
+        },
     },
     "formatters": {
         "verbose": {
@@ -242,6 +245,14 @@ LOGGING = {
             "formatter": "verbose",
             "filters": ["request_context"],
         },
+        "database_console": {
+            "level": ("INFO" if not DEBUG else "DEBUG"),
+            "class": "logging.StreamHandler",
+            "formatter": "verbose",
+            # Child logger records bypass parent logger filters, but not the
+            # emitting handler's filters. Keep application logging independent.
+            "filters": ["request_context", "exclude_email_queries"],
+        },
         "discard": {
             "class": "logging.NullHandler",
         },
@@ -254,7 +265,8 @@ LOGGING = {
         },
         # Get SQL query logs in development
         "django.db.backends": {
-            "handlers": ["console"],
+            "handlers": ["database_console"],
+            "filters": ["exclude_email_queries"],
             "level": ("WARN" if not DEBUG else "DEBUG"),
             "propagate": False,
         },
