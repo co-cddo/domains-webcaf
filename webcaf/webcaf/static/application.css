@@ -56,8 +56,13 @@ span.govuk-header__logotype-text {
     color: #003078; /* GOV.UK link hover colour */
 }
 
-.govuk-header__link.govuk-button--text {
-    color: inherit;
+/* The sign-out button in the service navigation looks like the links beside it */
+.govuk-service-navigation__link.govuk-button--text {
+    text-decoration: none;
+}
+
+.govuk-service-navigation__link.govuk-button--text:hover {
+    text-decoration: underline;
 }
 
 .govuk-checkboxes__conditional, .govuk-radios__conditional {
