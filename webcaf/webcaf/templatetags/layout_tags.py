@@ -1,5 +1,7 @@
 from django import template
 
+from webcaf.webcaf.utils.session import SessionUtil
+
 register = template.Library()
 
 # The name of the service, shown in the header of every page.
@@ -15,3 +17,25 @@ def service_name() -> str:
     without a request, such as the 500 error page.
     """
     return SERVICE_NAME
+
+
+@register.simple_tag(takes_context=True)
+def signed_in_identity(context) -> dict[str, str]:
+    """
+    The signed-in person's name and the organisation they are working in.
+
+    The organisation comes from the active user profile, the same one the rest
+    of the application uses, so a person with profiles in several
+    organisations sees the one they have selected. Returns an empty dict when
+    nobody is signed in or the page has no request (the 500 error page).
+    """
+    request = context.get("request")
+    user = getattr(request, "user", None)
+    if user is None or not user.is_authenticated:
+        return {}
+
+    profile = SessionUtil.get_current_user_profile(request)
+    return {
+        "name": user.get_full_name().strip() or user.email or user.get_username(),
+        "organisation": profile.organisation.name if profile else "",
+    }

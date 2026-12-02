@@ -45,5 +45,11 @@
                 </nav>
             {% endif %}
         </div>
+        {% signed_in_identity as identity %}
+        {% if identity.name %}
+            <p class="govuk-body-s webcaf-signed-in-as">
+                {{ identity.name }}{% if identity.organisation %} &middot; {{ identity.organisation }}{% endif %}
+            </p>
+        {% endif %}
     </div>
 </section>
