@@ -128,6 +128,35 @@ class OneLoginBackendTest(TestCase):
 
         self.assertIsNone(authenticated_user)
 
+    def test_rejects_username_only_collisions_without_changing_existing_accounts(self):
+        for is_staff in (False, True):
+            for is_active in (False, True):
+                for existing_email in ("", "different@example.com"):
+                    with self.subTest(is_staff=is_staff, is_active=is_active, existing_email=existing_email):
+                        email = f"collision-{User.objects.count()}@example.com"
+                        User.objects.create_user(
+                            username=email.upper(), email=existing_email, is_staff=is_staff, is_active=is_active
+                        )
+                        users_before = list(User.objects.order_by("pk").values())
+
+                        for claimed_email in (email, email.upper()):
+                            with self.assertLogs("OneLoginBackend", "WARNING") as logs:
+                                user = self.authenticate({**PROFILE, "email": claimed_email})
+
+                            self.assertIsNone(user)
+                            self.assertIn("username", " ".join(logs.output))
+                            self.assertNotIn(email, " ".join(logs.output))
+                            self.assertEqual(list(User.objects.order_by("pk").values()), users_before)
+
+    def test_still_links_email_match_when_another_account_has_claimed_username(self):
+        User.objects.create_user(username=PROFILE["email"].upper(), email="")
+        existing = User.objects.create_user(username="legacy-user", email=PROFILE["email"])
+
+        user = self.authenticate()
+
+        self.assertEqual(user.pk, existing.pk)
+        self.assertEqual(User.objects.count(), 2)
+
     def test_does_not_create_user_for_unapproved_email_domain(self):
         AllowedEmailDomain.objects.all().delete()
         request = Mock(session={})

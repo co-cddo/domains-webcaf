@@ -2,12 +2,14 @@ import base64
 from unittest.mock import Mock, patch
 from urllib.parse import parse_qs, urlparse
 
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from govuk_onelogin_django.types import AuthenticationLevel, IdentityConfidenceLevel
 
 from webcaf.auth import EMAIL_DOMAIN_REJECTED_SESSION_KEY
+from webcaf.webcaf.models import AllowedEmailDomain, Organisation, UserProfile
 
 ONE_LOGIN_SETTINGS = {
     "SSO_MODE": "one-login",
@@ -109,6 +111,54 @@ class OneLoginFlowTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "There is a problem signing you in")
         self.assertContains(response, reverse("logout"))
+
+    @override_settings(
+        AUTHENTICATION_BACKENDS=("webcaf.auth.OneLoginBackend", "django.contrib.auth.backends.ModelBackend"),
+    )
+    def test_admin_created_username_without_email_cannot_create_or_link_account_on_sign_in(self):
+        user_model = get_user_model()
+        operator = user_model.objects.create_superuser(username="admin-operator", password=None)
+        self.client.force_login(operator)
+        response = self.client.post(
+            reverse("admin:auth_user_add"),
+            {
+                "username": "ALICE@example.gov.uk",
+                "usable_password": "false",  # pragma: allowlist secret
+                "_save": "Save",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        created = user_model.objects.get(username="ALICE@example.gov.uk")
+        self.assertEqual(created.email, "")
+        UserProfile.objects.create(
+            user=created,
+            organisation=Organisation.objects.create(name="Admin-created user council"),
+            role="organisation_user",
+        )
+        AllowedEmailDomain.objects.create(domain="example.gov.uk")
+        self.client.logout()
+        users_before = list(user_model.objects.order_by("pk").values())
+        profiles_before = list(UserProfile.objects.order_by("pk").values())
+        session = self.client.session
+        session["_one_login_token_oauth_state"] = "expected-state"
+        session.save()
+
+        with (
+            patch("govuk_onelogin_django.views.get_token", return_value={"access_token": "access", "id_token": "id"}),
+            patch("webcaf.auth.get_client", return_value=Mock()),
+            patch("webcaf.auth.has_valid_token", return_value=True),
+            patch(
+                "webcaf.auth.get_userinfo",
+                return_value={"sub": "one-login-subject", "email": "alice@example.gov.uk", "email_verified": True},
+            ),
+        ):
+            response = self.client.get(reverse("one_login:callback"), {"code": "code", "state": "expected-state"})
+
+        self.assertRedirects(response, reverse("authentication-error"), fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertNotIn(EMAIL_DOMAIN_REJECTED_SESSION_KEY, self.client.session)
+        self.assertEqual(list(user_model.objects.order_by("pk").values()), users_before)
+        self.assertEqual(list(UserProfile.objects.order_by("pk").values()), profiles_before)
 
     def test_rejected_email_domain_shows_explicit_error(self):
         session = self.client.session

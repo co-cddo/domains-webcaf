@@ -9,6 +9,9 @@ from zoneinfo import ZoneInfo
 
 from django import forms
 from django.contrib import admin, messages
+from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.forms import UserChangeForm
+from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import RegexValidator
 from django.db import transaction
@@ -55,6 +58,32 @@ from webcaf.webcaf.utils.organisation_importer import (
 )
 from webcaf.webcaf.utils.role_assignments import grant_role, revoke_role, validate_grant
 from webcaf.webcaf.views.system import SystemForm
+
+
+class AdminUserChangeForm(UserChangeForm):
+    def clean_username(self):
+        username = self.cleaned_data["username"]
+        if User.objects.filter(username__iexact=username).exclude(pk=self.instance.pk).exists():
+            raise ValidationError(self.instance.unique_error_message(User, ["username"]))
+        return username
+
+    def clean(self):
+        cleaned_data = super().clean()
+        email = cleaned_data.get("email")
+        # Staff and application accounts may share an email, but not within the same category.
+        # Use the submitted status so changing only is_staff cannot bypass this check.
+        is_staff = cleaned_data.get("is_staff", self.instance.is_staff)
+        if email and User.objects.filter(email__iexact=email, is_staff=is_staff).exclude(pk=self.instance.pk).exists():
+            self.add_error("email", "A user with this email address and staff status already exists.")
+        return cleaned_data
+
+
+admin.site.unregister(User)
+
+
+@admin.register(User)
+class CustomUserAdmin(UserAdmin):
+    form = AdminUserChangeForm
 
 
 class PrettyJSONWidget(forms.Textarea):

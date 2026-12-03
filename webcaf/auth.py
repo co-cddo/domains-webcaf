@@ -50,7 +50,8 @@ class OIDCBackend(OIDCAuthenticationBackend):
                 Expected keys include 'email', 'given_name', 'family_name', and 'name'.
 
         Returns:
-            User | None: The newly created Django user, or None when its email domain is not approved.
+            User | None: The newly created Django user, or None when its email domain is not approved
+                or its username is already in use.
 
         Example claims structure:
             {
@@ -64,6 +65,11 @@ class OIDCBackend(OIDCAuthenticationBackend):
         if not AllowedEmailDomain.allows_email(user_email):
             self.logger.warning(mask_email(f"Rejected automatic OIDC user creation for {user_email}"))
             self.request.session[EMAIL_DOMAIN_REJECTED_SESSION_KEY] = True
+            return None
+
+        # A username-only match is a collision, not proof of account ownership.
+        if self.UserModel.objects.filter(username__iexact=user_email).exists():
+            self.logger.warning("Rejected automatic OIDC user creation because the username is already in use")
             return None
 
         self.logger.info(mask_email(f"Create user for {user_email}"))
@@ -152,6 +158,11 @@ class OneLoginBackend(BaseOneLoginBackend):
             self.logger.warning(mask_email(f"Rejected automatic One Login user creation for {email}"))
             if request is not None:
                 request.session[EMAIL_DOMAIN_REJECTED_SESSION_KEY] = True
+            return None
+
+        # A username-only match is a collision, not proof of account ownership.
+        if user_model.objects.filter(username__iexact=email).exists():
+            self.logger.warning("Rejected automatic One Login user creation because the username is already in use")
             return None
 
         user = user_model.objects.create_user(username=email, email=email, is_staff=False)

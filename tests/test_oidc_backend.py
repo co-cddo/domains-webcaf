@@ -108,6 +108,43 @@ class OIDCBackendIntegrationTest(TestCase):
         self.assertEqual(user.username, "legacy-user")
 
     @override_settings(SSO_MODE="internal-access")
+    def test_internal_access_rejects_username_only_collisions_without_changing_existing_accounts(self):
+        for is_staff in (False, True):
+            for is_active in (False, True):
+                for existing_email in ("", "different@example.com"):
+                    with self.subTest(is_staff=is_staff, is_active=is_active, existing_email=existing_email):
+                        email = f"collision-{User.objects.count()}@example.com"
+                        User.objects.create_user(
+                            username=email.upper(), email=existing_email, is_staff=is_staff, is_active=is_active
+                        )
+                        users_before = list(User.objects.order_by("pk").values())
+
+                        for claimed_email in (email, email.upper()):
+                            with (
+                                patch.object(
+                                    self.backend, "get_userinfo", return_value={**CLAIMS, "email": claimed_email}
+                                ),
+                                self.assertLogs("OIDCBackend", "WARNING") as logs,
+                            ):
+                                user = self.backend.get_or_create_user("access-token", "id-token", {})
+
+                            self.assertIsNone(user)
+                            self.assertIn("username", " ".join(logs.output))
+                            self.assertNotIn(claimed_email, " ".join(logs.output))
+                            self.assertEqual(list(User.objects.order_by("pk").values()), users_before)
+
+    @override_settings(SSO_MODE="internal-access")
+    def test_internal_access_still_links_email_match_when_another_account_has_claimed_username(self):
+        User.objects.create_user(username=CLAIMS["email"].upper(), email="")
+        existing = User.objects.create_user(username="legacy-user", email=CLAIMS["email"])
+
+        with patch.object(self.backend, "get_userinfo", return_value=CLAIMS):
+            user = self.backend.get_or_create_user("access-token", "id-token", {})
+
+        self.assertEqual(user.pk, existing.pk)
+        self.assertEqual(User.objects.count(), 2)
+
+    @override_settings(SSO_MODE="internal-access")
     def test_internal_access_rejects_ambiguous_non_staff_email(self):
         User.objects.create_user(username="first", email=CLAIMS["email"])
         User.objects.create_user(username="second", email=CLAIMS["email"].upper())

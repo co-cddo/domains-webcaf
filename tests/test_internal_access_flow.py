@@ -6,6 +6,7 @@ from django.urls import include, path, reverse
 from requests import ConnectionError
 
 from webcaf.auth import EMAIL_DOMAIN_REJECTED_SESSION_KEY
+from webcaf.webcaf.models import AllowedEmailDomain, Organisation, UserProfile
 from webcaf.webcaf.views.internal_access import InternalAccessCallbackView
 
 urlpatterns = [
@@ -35,6 +36,60 @@ class InternalAccessFlowTest(TestCase):
         self.assertRedirects(response, reverse("oidc_authentication_init"), fetch_redirect_response=False)
         response = self.client.get(response.url)
         self.assertTrue(response.url.startswith("https://example.test/authorize?"))
+
+    @override_settings(
+        AUTHENTICATION_BACKENDS=("webcaf.auth.OIDCBackend", "django.contrib.auth.backends.ModelBackend"),
+        OIDC_RP_CLIENT_SECRET="test-secret",  # pragma: allowlist secret
+        OIDC_OP_TOKEN_ENDPOINT="https://example.test/token",
+        OIDC_OP_USER_ENDPOINT="https://example.test/userinfo",
+        OIDC_OP_JWKS_ENDPOINT="https://example.test/jwks",
+        OIDC_CREATE_USER=True,
+        OIDC_STORE_ACCESS_TOKEN=True,
+        OIDC_STORE_ID_TOKEN=True,
+    )
+    def test_admin_created_username_without_email_cannot_create_or_link_account_on_sign_in(self):
+        user_model = get_user_model()
+        operator = user_model.objects.create_superuser(username="admin-operator", password=None)
+        self.client.force_login(operator)
+        response = self.client.post(
+            reverse("admin:auth_user_add"),
+            {
+                "username": "ALICE@example.gov.uk",
+                "usable_password": "false",  # pragma: allowlist secret
+                "_save": "Save",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        created = user_model.objects.get(username="ALICE@example.gov.uk")
+        self.assertEqual(created.email, "")
+        UserProfile.objects.create(
+            user=created,
+            organisation=Organisation.objects.create(name="Admin-created user council"),
+            role="organisation_user",
+        )
+        AllowedEmailDomain.objects.create(domain="example.gov.uk")
+        self.client.logout()
+        users_before = list(user_model.objects.order_by("pk").values())
+        profiles_before = list(UserProfile.objects.order_by("pk").values())
+        self.callback_state()
+
+        with (
+            patch("webcaf.auth.OIDCBackend.get_token", return_value={"access_token": "access", "id_token": "id"}),
+            patch("webcaf.auth.OIDCBackend.verify_token", return_value={"sub": "internal-access-subject"}),
+            patch(
+                "webcaf.auth.OIDCBackend.get_userinfo",
+                return_value={"email": "alice@example.gov.uk", "given_name": "Alice", "family_name": "Example"},
+            ),
+        ):
+            response = self.client.get("/oidc/callback/", {"code": "test-code", "state": "test-state"})
+
+        self.assertRedirects(response, "/authentication-error/", fetch_redirect_response=False)
+        self.assertNotIn("_auth_user_id", self.client.session)
+        self.assertNotIn("oidc_access_token", self.client.session)
+        self.assertNotIn("oidc_id_token", self.client.session)
+        self.assertNotIn(EMAIL_DOMAIN_REJECTED_SESSION_KEY, self.client.session)
+        self.assertEqual(list(user_model.objects.order_by("pk").values()), users_before)
+        self.assertEqual(list(UserProfile.objects.order_by("pk").values()), profiles_before)
 
     def test_denial_clears_existing_session_and_logs_no_provider_details(self):
         user = get_user_model().objects.create_user(username="existing")
