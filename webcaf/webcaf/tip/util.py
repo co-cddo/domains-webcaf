@@ -17,7 +17,6 @@ from django.urls import reverse_lazy
 from django.utils import timezone
 
 from webcaf.webcaf.models import Configuration, RecommendationAction, Tip, UserProfile
-from webcaf.webcaf.utils.pdf import CustomURLFetcher
 from webcaf.webcaf.utils.permission import UserRoleCheckMixin
 from webcaf.webcaf.utils.review import (
     Recommendation,
@@ -208,6 +207,8 @@ class RecommendationService:
         # on developer machines.
         from django.conf import settings
         from weasyprint import HTML
+
+        from webcaf.webcaf.utils.pdf import CustomURLFetcher
 
         context["pdf_printing"] = True
         self.logger.info(f"Downloading tip {self.object.pk} for user {self.request.user.pk}")
