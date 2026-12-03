@@ -17,6 +17,7 @@ class TestUserProfileView(BaseViewTest):
         self.client = Client()
         # Use organisation lead as they have permission to manage users
         self.org_lead_user = self.org_map[self.organisation_name]["users"]["organisation_lead"]
+        self.cyber_advisor_user = self.org_map[self.organisation_name]["users"]["cyber_advisor"]
         self.org_lead_profile = UserProfile.objects.get(user=self.org_lead_user, organisation=self.test_organisation)
 
         # Create a user profile to edit
@@ -352,7 +353,7 @@ class TestUserProfileView(BaseViewTest):
     @override_settings(NOTIFY_NEW_USER_TEMPLATE_ID="test-new-user-template")
     @patch("webcaf.webcaf.views.user_profiles.send_notify_email")
     def test_create_profile_sends_notification_email(self, mock_send_email):
-        """Creating a new user profile sends a notification email to the organisation leads and added user."""
+        """Creating a new user profile sends a notification email to the organisation leads, cyber advisors, and added user."""
         new_email = "john.doe@test.gov.uk"
 
         response = self._create_profile(email=new_email, first_name="Jane", last_name="Doe")
@@ -360,7 +361,10 @@ class TestUserProfileView(BaseViewTest):
         self.assertEqual(response.status_code, 302)
         mock_send_email.assert_called_once()
         call_kwargs = mock_send_email.call_args.kwargs
-        self.assertEqual(call_kwargs["email_addresses"], [self.org_lead_user.email, new_email])
+        self.assertCountEqual(
+            call_kwargs["email_addresses"],
+            [self.org_lead_user.email, self.cyber_advisor_user.email, new_email],
+        )
         self.assertEqual(call_kwargs["template_id"], "test-new-user-template")
 
     @override_settings(NOTIFY_NEW_USER_TEMPLATE_ID="test-new-user-template")
@@ -413,20 +417,20 @@ class TestUserProfileView(BaseViewTest):
         self.assertEqual(response.status_code, 302)
         mock_send_email.assert_called_once()
         call_kwargs = mock_send_email.call_args.kwargs
-        self.assertEqual(
+        self.assertCountEqual(
             call_kwargs["email_addresses"],
-            [self.org_lead_user.email, new_lead_email, "govassure@test.gov.uk"],
+            [self.org_lead_user.email, self.cyber_advisor_user.email, new_lead_email, "govassure@test.gov.uk"],
         )
 
     def test_default_email_recipients(self):
-        """Organisation.default_email_recipients returns organisation leads and optional gov_assure_email."""
+        """Organisation.default_email_recipients returns organisation leads, cyber advisors, and optional gov_assure_email."""
         Settings.objects.update_or_create(pk=1, defaults={"gov_assure_email": "govassure@test.gov.uk"})
 
-        self.assertEqual(
+        self.assertCountEqual(
             self.test_organisation.default_email_recipients(),
-            [self.org_lead_user.email, "govassure@test.gov.uk"],
+            [self.org_lead_user.email, self.cyber_advisor_user.email, "govassure@test.gov.uk"],
         )
-        self.assertEqual(
+        self.assertCountEqual(
             self.test_organisation.default_email_recipients(include_gov_assure=False),
-            [self.org_lead_user.email],
+            [self.org_lead_user.email, self.cyber_advisor_user.email],
         )

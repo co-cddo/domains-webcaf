@@ -127,13 +127,14 @@ class FinaliseReviewTests(BaseViewTest):
             # Verify send_notify_email was called once
             mock_send_email.assert_called_once()
 
-            # Verify it was called with only organisation_lead emails from current org
+            # Verify it was called with only organisation_lead and cyber_advisor emails from current org
             call_args = mock_send_email.call_args[1]
             email_addresses = call_args["email_addresses"]
             self.assertEqual(
                 set(email_addresses),
                 {
                     "organisation_lead@bigorganisation.gov.uk",
+                    "cyber_advisor@bigorganisation.gov.uk",
                     "lead1@bigorganisation.gov.uk",
                     "lead2@bigorganisation.gov.uk",
                 },

@@ -11,9 +11,8 @@ class SendNotifyEmailTest(TestCase):
         self.personalisation = {"first_name": "Alice", "link": "https://example.com"}
         self.template_id = "template-abc-123"
 
-    @patch("webcaf.webcaf.notification.time.sleep")
     @patch("webcaf.webcaf.notification.NotificationsAPIClient")
-    def test_sends_email_to_single_address(self, mock_client_cls, mock_sleep):
+    def test_sends_email_to_single_address(self, mock_client_cls):
         mock_client = mock_client_cls.return_value
         send_notify_email(["alice@example.com"], self.personalisation, self.template_id)
         mock_client.send_email_notification.assert_called_once_with(
@@ -22,31 +21,27 @@ class SendNotifyEmailTest(TestCase):
             personalisation=self.personalisation,
         )
 
-    @patch("webcaf.webcaf.notification.time.sleep")
     @patch("webcaf.webcaf.notification.NotificationsAPIClient")
-    def test_sends_to_all_addresses(self, mock_client_cls, mock_sleep):
+    def test_sends_to_all_addresses(self, mock_client_cls):
         mock_client = mock_client_cls.return_value
         send_notify_email(["a@x.com", "b@x.com", "c@x.com"], self.personalisation, self.template_id)
         sent_to = {c.kwargs["email_address"] for c in mock_client.send_email_notification.call_args_list}
         self.assertEqual(sent_to, {"a@x.com", "b@x.com", "c@x.com"})
         self.assertEqual(mock_client.send_email_notification.call_count, 3)
 
-    @patch("webcaf.webcaf.notification.time.sleep")
     @patch("webcaf.webcaf.notification.NotificationsAPIClient")
-    def test_deduplicates_email_addresses(self, mock_client_cls, mock_sleep):
+    def test_deduplicates_email_addresses(self, mock_client_cls):
         mock_client = mock_client_cls.return_value
         send_notify_email(["same@x.com", "same@x.com", "same@x.com"], self.personalisation, self.template_id)
         self.assertEqual(mock_client.send_email_notification.call_count, 1)
 
-    @patch("webcaf.webcaf.notification.time.sleep")
     @patch("webcaf.webcaf.notification.NotificationsAPIClient")
-    def test_initialises_client_with_api_key(self, mock_client_cls, mock_sleep):
+    def test_initialises_client_with_api_key(self, mock_client_cls):
         send_notify_email(["a@x.com"], self.personalisation, self.template_id)
         mock_client_cls.assert_called_once_with("test-api-key")
 
-    @patch("webcaf.webcaf.notification.time.sleep")
     @patch("webcaf.webcaf.notification.NotificationsAPIClient")
-    def test_passes_personalisation_and_template_id(self, mock_client_cls, mock_sleep):
+    def test_passes_personalisation_and_template_id(self, mock_client_cls):
         mock_client = mock_client_cls.return_value
         personalisation = {"key": "value", "other": "data"}
         send_notify_email(["a@x.com"], personalisation, "custom-template")
@@ -63,14 +58,6 @@ class SendNotifyEmailTest(TestCase):
         send_notify_email([], self.personalisation, self.template_id)
         mock_client.send_email_notification.assert_not_called()
         mock_sleep.assert_not_called()
-
-    @patch("webcaf.webcaf.notification.time.sleep")
-    @patch("webcaf.webcaf.notification.NotificationsAPIClient")
-    def test_sleeps_between_sends(self, mock_client_cls, mock_sleep):
-        """Pauses for retry_delay seconds after each successful send."""
-        send_notify_email(["a@x.com", "b@x.com"], {}, self.template_id, retry_delay=0.25)
-        inter_send_sleeps = [c for c in mock_sleep.call_args_list if c == call(0.25)]
-        self.assertEqual(len(inter_send_sleeps), 2)
 
     @patch("webcaf.webcaf.notification.time.sleep")
     @patch("webcaf.webcaf.notification.NotificationsAPIClient")
@@ -115,10 +102,9 @@ class SendNotifyEmailTest(TestCase):
     @patch("webcaf.webcaf.notification.time.sleep")
     @patch("webcaf.webcaf.notification.NotificationsAPIClient")
     def test_custom_retry_delay_respected(self, mock_client_cls, mock_sleep):
-        """Custom retry_delay is used for both the inter-send pause and backoff calculation."""
+        """Custom retry_delay is used for backoff calculation."""
         mock_client = mock_client_cls.return_value
         mock_client.send_email_notification.side_effect = [Exception("e"), None]
         send_notify_email(["a@x.com"], {}, self.template_id, max_retries=1, retry_delay=2.0)
-        # Retry backoff: 2.0 * (0 + 1) = 2.0; inter-send pause: 2.0
-        sleep_values = [c.args[0] for c in mock_sleep.call_args_list]
-        self.assertTrue(all(v == 2.0 for v in sleep_values))
+        # Retry backoff: 2.0 * (0 + 1) = 2.0
+        mock_sleep.assert_called_once_with(2.0)

@@ -64,7 +64,7 @@ class TestSystemViewFormValidation(BaseViewTest):
     @override_settings(NOTIFY_NEW_SYSTEM_TEMPLATE_ID="test-new-system-template")
     @patch("webcaf.webcaf.views.system.send_notify_email")
     def test_create_system_sends_notification_email(self, mock_send_email):
-        """Creating a system sends a notification email addressed to the organisation leads."""
+        """Creating a system sends a notification email addressed to the organisation leads and cyber advisors."""
         org_lead = self.org_map[self.organisation_name]["users"]["organisation_lead"]
 
         resp = self._create_system()
@@ -72,7 +72,7 @@ class TestSystemViewFormValidation(BaseViewTest):
         self.assertIn(resp.status_code, (302, 303))
         mock_send_email.assert_called_once()
         call_kwargs = mock_send_email.call_args.kwargs
-        self.assertEqual(call_kwargs["email_addresses"], [org_lead.email])
+        self.assertCountEqual(call_kwargs["email_addresses"], [org_lead.email, self.cyber_user.email])
         self.assertEqual(call_kwargs["template_id"], "test-new-system-template")
 
     @override_settings(NOTIFY_NEW_SYSTEM_TEMPLATE_ID="test-new-system-template")

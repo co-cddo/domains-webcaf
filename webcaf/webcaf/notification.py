@@ -52,5 +52,3 @@ def send_notify_email(
                     retry_count += 1
                 else:
                     raise
-        # pause between each send
-        time.sleep(retry_delay)
