@@ -32,4 +32,4 @@ Feature: GOV.UK One Login authentication
     And cookies have been "accepted"
     And the user signs in with One Login as "admin@example.gov.uk"
     When the user logs out through One Login
-    Then they should see page title "Start page  - Complete a WebCAF self-assessment - GOV.UK"
+    Then they should see page title "Start page  - Assess and manage your council's cyber resilience - GOV.UK"

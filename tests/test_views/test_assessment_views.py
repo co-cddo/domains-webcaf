@@ -57,7 +57,10 @@ class TestCreateAssessmentViews(SetupAssessmentTestData):
         response = self.client.get(self.create_assessment_url)
 
         self.assertEqual(response.status_code, 403)
-        self.assertNotIn("current_profile_id", self.client.session)
+        # The foreign profile is dropped. The shared header may then select the
+        # person's own profile, but never the foreign one.
+        self.assertNotEqual(self.client.session.get("current_profile_id"), foreign_profile.id)
+        self.assertIn(self.client.session.get("current_profile_id"), [None, self.user_profile.id])
 
     def test_profile_baseline(self):
         """test selection of baseline caf profile, results in simply returning to the draft asssessment page"""

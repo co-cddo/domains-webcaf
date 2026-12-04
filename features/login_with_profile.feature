@@ -16,4 +16,4 @@ Feature: User login with a profile
     And page contains text "<page_text>" in header
     Examples:
       | user_name            | page_title                                                                       | page_text                     |
-      | admin@example.gov.uk | GovAssure lead - My account - admin - Complete a WebCAF self-assessment - GOV.UK | My GovAssure lead account     |
+      | admin@example.gov.uk | GovAssure lead - My account - admin - Assess and manage your council's cyber resilience - GOV.UK | My GovAssure lead account     |

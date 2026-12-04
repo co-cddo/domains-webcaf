@@ -1,0 +1,14 @@
+{# The header shown on every page: the GOV.UK bar, then the service navigation (not in PDFs). Included by base.html. #}
+<header class="govuk-header" role="banner" data-module="govuk-header">
+    <div class="govuk-header__container govuk-width-container">
+        <div class="govuk-header__logo">
+            <a href="https://www.gov.uk" class="govuk-header__link govuk-header__link--homepage">
+                {% include "layout/govuk_logo.html" %}
+            </a>
+        </div>
+    </div>
+</header>
+{# Left out of PDFs: they must not carry the menu or the downloader's name and organisation. #}
+{% if not pdf_printing %}
+    {% include "layout/service_navigation.html" %}
+{% endif %}

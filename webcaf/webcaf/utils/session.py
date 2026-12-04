@@ -36,7 +36,10 @@ class SessionUtil:
 
         user_profile_id = request.session.get("current_profile_id")
         if not user_profile_id:
-            return None
+            # Nothing chosen yet (for example a signed-in person's first page is not
+            # the Dashboard): choose the profile the way the Dashboard does, before
+            # any permission check reads it. A stale or foreign id is still refused below.
+            return SessionUtil.resolve_current_user_profile(request)
 
         try:
             profile = UserProfile.objects.select_related("organisation").get(id=user_profile_id, user=user)

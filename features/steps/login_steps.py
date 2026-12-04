@@ -11,7 +11,7 @@ from features.util import run_async_orm
 @step("the application is running")
 def go_to_landing_page(context):
     context.page.goto(context.config.userdata["base_url"])
-    expect(context.page).to_have_title("Start page  - Complete a WebCAF self-assessment - GOV.UK")
+    expect(context.page).to_have_title("Start page  - Assess and manage your council's cyber resilience - GOV.UK")
 
 
 @step("the user is on the admin login page")

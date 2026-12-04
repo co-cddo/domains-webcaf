@@ -13,7 +13,7 @@ Feature: Assessor can log in and view assessments
   Scenario: Assessor can log in and see their account page
     Given Think time 1 seconds
     And the user signs in with One Login as "test_assessor@example.com"
-    Then they should see page title "My account - test_assessor Review a WebCAF self-assessment"
+    Then they should see page title "My account - test_assessor Review a WebCAF self-assessment - Assess and manage your council's cyber resilience - GOV.UK"
     And text with "Logged in as:"
     And text with "Role:"
     And text with "Organisation:"
@@ -30,7 +30,7 @@ Feature: Assessor can log in and view assessments
     Given there is a "enhanced" profile assessment  for "System 1", "Ministry of Agriculture", for the period "current" in "submitted" status and data "alice_completed_assessment.json"
     And the user signs in with One Login as "test_assessor@example.com"
     And Think time 1 seconds
-    Then they should see page title "My account - test_assessor Review a WebCAF self-assessment"
+    Then they should see page title "My account - test_assessor Review a WebCAF self-assessment - Assess and manage your council's cyber resilience - GOV.UK"
     And they should see a table with header "Sent for review"
     And they should see a table with header "Review status"
     And they should see a table including value "System 1"

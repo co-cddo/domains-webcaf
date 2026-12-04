@@ -10,6 +10,7 @@
     .breadcrumbs,
     .cookie-banner,
     header,
+    .govuk-service-navigation,
     footer {
         display: none;
         visibility: hidden;

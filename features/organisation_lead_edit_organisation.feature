@@ -12,7 +12,7 @@ Feature: Organisation lead can view an organisation's details
 
     Scenario: GovAssure lead can view organisation
         Given Think time 1 seconds
-        Then they should see page title "GovAssure lead - My account - other - Complete a WebCAF self-assessment - GOV.UK"
+        Then they should see page title "GovAssure lead - My account - other - Assess and manage your council's cyber resilience - GOV.UK"
         And check user is logged in against organisation "Ministry of Agriculture"
         And a button with text "Start a self-assessment"
         And link with text "Your organisation details"

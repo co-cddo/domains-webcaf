@@ -15,5 +15,5 @@ Feature: DEX authentication
   Scenario: Existing user logs out through DEX
     Given the user signs in through DEX as "admin@example.gov.uk" with password "password"
     When the user logs out through DEX
-    Then they should see page title "Start page  - Complete a WebCAF self-assessment - GOV.UK"
+    Then they should see page title "Start page  - Assess and manage your council's cyber resilience - GOV.UK"
     And DEX requires the user to authenticate again
