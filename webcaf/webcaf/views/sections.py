@@ -16,7 +16,6 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 from django.views.generic import FormView, TemplateView
 from django.views.generic.detail import DetailView
-from weasyprint import HTML
 
 from webcaf.webcaf.models import (
     Assessment,
@@ -27,7 +26,6 @@ from webcaf.webcaf.models import (
 )
 from webcaf.webcaf.notification import send_notify_email
 from webcaf.webcaf.utils import mask_email
-from webcaf.webcaf.utils.pdf import CustomURLFetcher
 from webcaf.webcaf.utils.permission import (
     AssessmentProfileCheckMixin,
     UserRoleCheckMixin,
@@ -390,6 +388,9 @@ class DownloadSubmittedAssessmentPdf(ViewSubmittedAssessment):
         self.logger.info(f"Downloading assessment {kwargs['assessment_uid']} for user {request.user.pk}")
         # Local import to avoid crashing the app if the dependency is not installed
         # on the developer machines
+        from weasyprint import HTML
+
+        from webcaf.webcaf.utils.pdf import CustomURLFetcher
 
         # Disable style warnings from weasyprint
         logging.getLogger("weasyprint").setLevel(logging.ERROR)

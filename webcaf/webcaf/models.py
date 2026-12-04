@@ -106,13 +106,15 @@ class Organisation(ReferenceGeneratorMixin, models.Model):
     def default_email_recipients(self, include_gov_assure: bool = True) -> list[str]:
         """
         Return the default notification email addresses for this organisation:
-        all 'organisation_lead' user emails plus the GovAssure (cyber advisor) mailbox.
+        all 'organisation_lead' and 'cyber_advisor' user emails plus the GovAssure mailbox.
         :param include_gov_assure:bool
         :return: The list of default email addresses for this organisation
         """
         email_addresses = [
             email
-            for email in self.members.filter(role="organisation_lead").values_list("user__email", flat=True)
+            for email in self.members.filter(role__in=["cyber_advisor", "organisation_lead"]).values_list(
+                "user__email", flat=True
+            )
             if email
         ]
         if include_gov_assure:

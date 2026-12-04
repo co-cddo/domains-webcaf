@@ -44,7 +44,7 @@ repos:
     hooks:
       - id: mypy
         name: mypy
-        entry: env DYLD_FALLBACK_LIBRARY_PATH=/opt/homebrew/lib SSO_MODE=none DEBUG=True uv run mypy .
+        entry: env SSO_MODE=none DEBUG=True uv run mypy .
         language: system
         types: [python]
         pass_filenames: false

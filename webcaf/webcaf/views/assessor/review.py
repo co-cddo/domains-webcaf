@@ -16,7 +16,6 @@ from webcaf import settings
 from webcaf.webcaf.models import Configuration, Review, Settings, System
 from webcaf.webcaf.notification import send_notify_email
 from webcaf.webcaf.utils import mask_email
-from webcaf.webcaf.utils.pdf import CustomURLFetcher
 from webcaf.webcaf.utils.session import SessionUtil
 from webcaf.webcaf.utils.to_spreadsheet import review_to_excel
 from webcaf.webcaf.views.assessor.util import BaseReviewMixin
@@ -658,6 +657,8 @@ class DownloadReport(ShowReportView):
         # on the developer machines
         from django.conf import settings
         from weasyprint import HTML
+
+        from webcaf.webcaf.utils.pdf import CustomURLFetcher
 
         # Disable style warnings from weasyprint
         logging.getLogger("weasyprint").setLevel(logging.ERROR)
