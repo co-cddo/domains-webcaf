@@ -52,11 +52,13 @@ class RecommendationForm(Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        validator = WordCountValidator(self.max_words)
-
         for field_name in ["title", "text"]:
             field = self.fields[field_name]
-            field.validators = [validator]
+            if self.prefix:
+                form_dx = int(self.prefix.replace("form-", "")) + 1
+            else:
+                form_dx = ""
+            field.validators = [WordCountValidator(self.max_words, f"Recommendation {form_dx} {field.label}")]
             field.widget.attrs["max_words"] = self.max_words
 
     def clean(self):
@@ -122,10 +124,9 @@ class CommentsForm(ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        validator = WordCountValidator(self.max_words)
         for field_name in ["text"]:
             field = self.fields[field_name]
-            field.validators = [validator]
+            field.validators = [WordCountValidator(self.max_words, str(field.label))]
             field.widget.attrs["max_words"] = self.max_words
 
     class Meta:
@@ -222,7 +223,8 @@ class DateField(MultiValueField):
         super().__init__(
             fields=fields,
             widget=DateWidget,
-            # error_messages={"required": "Enter a valid date","invalid": "Enter a valid date"},
+            # error_messages={"required": "Enter a valid date","invalid": "Enter a
+            # valid date"},
             *args,
             **kwargs,
         )
@@ -307,7 +309,8 @@ class ReviewPeriodForm(ModelForm):
         if start_date > end_date:
             raise ValidationError({"start_date": "The start date of your assurance review must be before the end date"})
 
-        # Set the text component to the formatted date. This is the attribute required in the view
+        # Set the text component to the formatted date. This is the attribute required
+        # in the view
         self.cleaned_data["text"] = {
             "start_date": start_date.strftime("%d/%m/%Y"),
             "end_date": end_date.strftime("%d/%m/%Y"),

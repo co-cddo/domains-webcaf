@@ -4,6 +4,7 @@ from collections import defaultdict
 from typing import Any, Optional, Sequence, Tuple, Type
 
 from django import forms
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -186,6 +187,11 @@ class BaseIndicatorsFormView(FormViewWithBreadcrumbs):
                     f"Updating section {self.class_id} -> [{self.stage}] saved by user {current_user_profile.user.username}[{current_user_profile.role}] of {current_user_profile.organisation.name}"
                 )
             )
+
+            # This is a dynamically added method to the form
+            if form.is_save_only():
+                messages.success(self.request, "Draft saved")
+                return self.render_to_response(self.get_context_data(form=form))
         else:
             return HttpResponseNotFound("Requested assessment could not be found.")
 
