@@ -13,9 +13,13 @@ class WordCountValidator:
     count in a field exceeds the given maximum allowed word count.
     """
 
-    def __init__(self, max_words):
+    def __init__(self, max_words, label: str = "This field"):
+        """
+        Initializes the WordCountValidator with a maximum word count and an optional
+        label.
+        """
         self.max_words = max_words
-        self.message = f"must be {self.max_words:,} words or less"
+        self.message = f"{label} must be {self.max_words:,} words or less"
 
     def __call__(self, words: str):
         word_count = len(words.split())
@@ -68,7 +72,7 @@ def create_form(provider: FieldProvider) -> type[forms.Form]:  # noqa: C901
                 required=field_def.get("required", True),
                 widget=forms.Textarea(attrs=widget_attrs) if widget_attrs else None,
                 validators=(
-                    [WordCountValidator(widget_attrs.get("max_words"))] if widget_attrs.get("max_words") else []
+                    [WordCountValidator(widget_attrs.get("max_words"), "")] if widget_attrs.get("max_words") else []
                 ),
             )
         elif field_def["type"] == "hidden":
