@@ -11,7 +11,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.http import HttpRequest
 from django.shortcuts import redirect
-from django.urls import reverse
+from django.urls import Resolver404, resolve, reverse
 from govuk_onelogin_django.backends import OneLoginBackend as BaseOneLoginBackend
 from govuk_onelogin_django.types import UserInfo
 from govuk_onelogin_django.utils import get_client, get_userinfo, has_valid_token
@@ -172,11 +172,11 @@ class OneLoginBackend(BaseOneLoginBackend):
 
 class LoginRequiredMiddleware:
     """
-    Django middleware that enforces authentication for all requests except exempted URLs.
+    Django middleware that enforces authentication for matched, non-exempt URLs.
 
     This middleware redirects unauthenticated users to the OIDC authentication
     initialization endpoint, with exceptions for authentication-related URLs,
-    static assets, and public pages.
+    static assets, and public pages. Unmatched URLs use Django's normal 404 handling.
 
     Attributes:
         logger: Logger instance for tracking middleware events.
@@ -229,8 +229,8 @@ class LoginRequiredMiddleware:
         """
         Process the request and enforce authentication requirements.
 
-        Checks if the user is authenticated or if the requested path is exempted.
-        Unauthenticated requests to non-exempted paths are redirected to the
+        Checks if the user is authenticated or if the requested path is exempted or unresolved.
+        Unauthenticated requests to matched, non-exempted paths are redirected to the
         OIDC authentication flow.
 
         Args:
@@ -244,6 +244,13 @@ class LoginRequiredMiddleware:
             not any(request.path.startswith(url) for url in self.exempt_url_prefixes)
             and request.path not in self.exempt_exact_urls
         ):
+            # Missing pages are public errors, not protected views. Let Django render
+            # the 404 (or CommonMiddleware add a trailing slash) without starting login.
+            try:
+                resolve(request.path_info, urlconf=getattr(request, "urlconf", None))
+            except Resolver404:
+                return self.get_response(request)
+
             # you need to be authenticated to access any page outside the non secure list
             if not request.user.is_authenticated or request.user.is_anonymous:
                 if request.path == reverse("verify-2fa-token"):

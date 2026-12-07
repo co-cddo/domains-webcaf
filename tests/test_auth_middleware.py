@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 from django.http import HttpRequest, HttpResponse
 from django.test import TestCase, override_settings
-from django.urls import reverse
+from django.urls import Resolver404, reverse
 
 from webcaf.auth import LoginRequiredMiddleware
 
@@ -63,7 +63,7 @@ class LoginRequiredMiddlewareTest(TestCase):
         ]
 
         for path in exempt_paths:
-            self.request.path = path
+            self.request.path = self.request.path_info = path
             self.request.user = make_user(authenticated=False)
             response = self.middleware(self.request)
             self.assertEqual(response.status_code, 200)
@@ -71,7 +71,7 @@ class LoginRequiredMiddlewareTest(TestCase):
 
     def test_exempt_exact_url_allows_access(self):
         """Test that exact exempt URLs allow access without authentication."""
-        self.request.path = "/"
+        self.request.path = self.request.path_info = "/"
         self.request.user = make_user(authenticated=False)
         response = self.middleware(self.request)
         self.assertEqual(response.status_code, 200)
@@ -85,7 +85,7 @@ class LoginRequiredMiddlewareTest(TestCase):
         ]
 
         for path in one_login_paths:
-            self.request.path = path
+            self.request.path = self.request.path_info = path
             self.request.user = make_user(authenticated=False)
             response = self.middleware(self.request)
             self.assertEqual(response.status_code, 200)
@@ -93,7 +93,7 @@ class LoginRequiredMiddlewareTest(TestCase):
 
     def test_unauthenticated_user_redirected_to_one_login(self):
         """Test that unauthenticated users are redirected to One Login."""
-        self.request.path = "/some/protected/path"
+        self.request.path = self.request.path_info = reverse("my-account")
         self.request.user = make_user(authenticated=False)
         response = self.middleware(self.request)
         self.assertEqual(response.status_code, 302)
@@ -102,7 +102,7 @@ class LoginRequiredMiddlewareTest(TestCase):
     @override_settings(SSO_MODE="dex", LOGIN_URL="oidc_authentication_init")
     def test_unauthenticated_user_redirected_to_oidc(self):
         middleware = LoginRequiredMiddleware(self.get_response)
-        self.request.path = "/some/protected/path"
+        self.request.path = self.request.path_info = reverse("my-account")
         self.request.user = make_user(authenticated=False)
 
         response = middleware(self.request)
@@ -115,7 +115,7 @@ class LoginRequiredMiddlewareTest(TestCase):
     @override_settings(ENABLED_2FA=False)
     def test_authenticated_user_allowed_when_2fa_disabled(self):
         """Test that authenticated users are allowed access when 2FA is disabled."""
-        self.request.path = "/some/protected/path"
+        self.request.path = self.request.path_info = reverse("my-account")
         self.request.user = self.user
         response = self.middleware(self.request)
         self.assertEqual(response.status_code, 200)
@@ -124,7 +124,7 @@ class LoginRequiredMiddlewareTest(TestCase):
     @override_settings(ENABLED_2FA=True)
     def test_authenticated_unverified_user_redirected_to_verification(self):
         """Test that unverified non-staff users are redirected to 2FA verification page."""
-        self.request.path = "/some/protected/path"
+        self.request.path = self.request.path_info = reverse("my-account")
         self.request.user = self.user
         self.request.user.is_verified = Mock(return_value=False)
         self.request.user.is_staff = False
@@ -136,7 +136,7 @@ class LoginRequiredMiddlewareTest(TestCase):
     @override_settings(ENABLED_2FA=True)
     def test_unverified_user_allowed_access_to_verification_page(self):
         """Test that unverified users can access the verification page."""
-        self.request.path = reverse("verify-2fa-token")
+        self.request.path = self.request.path_info = reverse("verify-2fa-token")
         self.request.user = self.user
         self.request.user.is_verified = Mock(return_value=False)
 
@@ -151,7 +151,7 @@ class LoginRequiredMiddlewareTest(TestCase):
 
         Settings.objects.update_or_create(pk=1, defaults={"admin_verification_enabled": False})
 
-        self.request.path = "/some/protected/path"
+        self.request.path = self.request.path_info = reverse("my-account")
         self.request.user = self.user
         self.request.user.is_verified = Mock(return_value=False)
         self.request.user.is_staff = True
@@ -167,7 +167,7 @@ class LoginRequiredMiddlewareTest(TestCase):
 
         Settings.objects.update_or_create(pk=1, defaults={"admin_verification_enabled": True})
 
-        self.request.path = "/some/protected/path"
+        self.request.path = self.request.path_info = reverse("my-account")
         self.request.user = self.user
         self.request.user.is_verified = Mock(return_value=False)
         self.request.user.is_staff = True
@@ -179,14 +179,14 @@ class LoginRequiredMiddlewareTest(TestCase):
     def test_multiple_non_exempt_paths_redirect_unauthenticated(self):
         """Test multiple non-exempt paths redirect unauthenticated users."""
         non_exempt_paths = [
-            "/dashboard/",
-            "/profile/settings",
-            "/api/data",
-            "/reports/view",
+            reverse("my-account"),
+            reverse("view-profiles"),
+            reverse("view-systems"),
+            reverse("review-list"),
         ]
 
         for path in non_exempt_paths:
-            self.request.path = path
+            self.request.path = self.request.path_info = path
             self.request.user = make_user(authenticated=False)
             response = self.middleware(self.request)
             self.assertEqual(response.status_code, 302)
@@ -195,15 +195,15 @@ class LoginRequiredMiddlewareTest(TestCase):
     @patch("webcaf.auth.LoginRequiredMiddleware.logger")
     def test_middleware_logs_force_authentication(self, mock_logger):
         """Test that middleware logs when forcing authentication."""
-        self.request.path = "/protected/path"
+        self.request.path = self.request.path_info = reverse("my-account")
         self.request.user = make_user(authenticated=False)
         self.middleware(self.request)
-        mock_logger.debug.assert_called_with("Force authentication for %s", "/protected/path")
+        mock_logger.debug.assert_called_with("Force authentication for %s", reverse("my-account"))
 
     @patch("webcaf.auth.LoginRequiredMiddleware.logger")
     def test_middleware_logs_allowed_access(self, mock_logger):
         """Test that middleware logs when allowing access to exempt URLs."""
-        self.request.path = "/static/file.css"
+        self.request.path = self.request.path_info = "/static/file.css"
         self.request.user = make_user(authenticated=False)
         self.middleware(self.request)
         mock_logger.debug.assert_called_with(
@@ -217,14 +217,14 @@ class LoginRequiredMiddlewareTest(TestCase):
     @patch("webcaf.auth.LoginRequiredMiddleware.logger")
     def test_middleware_logs_local_dev_access(self, mock_logger):
         """Test that middleware logs when allowing access in local dev mode."""
-        self.request.path = "/some/protected/path"
+        self.request.path = self.request.path_info = reverse("my-account")
         self.request.user = self.user
         self.middleware(self.request)
         mock_logger.debug.assert_called_with("Allowing access for local development or testing")
 
     def test_unauthenticated_post_to_verify_2fa_redirects_session_expired(self):
         """Unauthenticated POST to verify-2fa-token should redirect to session-expired."""
-        self.request.path = reverse("verify-2fa-token")
+        self.request.path = self.request.path_info = reverse("verify-2fa-token")
         self.request.method = "POST"
         self.request.user = make_user(authenticated=False)
 
@@ -235,7 +235,7 @@ class LoginRequiredMiddlewareTest(TestCase):
 
     def test_unauthenticated_get_to_verify_2fa_redirects_session_expired(self):
         """Unauthenticated GET to verify-2fa-token should redirect to session expired."""
-        self.request.path = reverse("verify-2fa-token")
+        self.request.path = self.request.path_info = reverse("verify-2fa-token")
         self.request.method = "GET"
         self.request.user = make_user(authenticated=False)
 
@@ -248,7 +248,7 @@ class LoginRequiredMiddlewareTest(TestCase):
         """Unauthenticated requests to /admin/* are passed to Django admin, not redirected to OIDC."""
         admin_paths = ["/admin/", "/admin/users/", "/admin/webcaf/assessment/"]
         for path in admin_paths:
-            self.request.path = path
+            self.request.path = self.request.path_info = path
             self.request.user = make_user(authenticated=False)
             response = self.middleware(self.request)
             self.assertEqual(response.status_code, 200, f"Expected admin passthrough for {path}")
@@ -257,10 +257,40 @@ class LoginRequiredMiddlewareTest(TestCase):
     @override_settings(ENABLED_2FA=True)
     def test_authenticated_verified_user_allowed_with_2fa_enabled(self):
         """Authenticated and verified users are allowed through when 2FA is enabled."""
-        self.request.path = "/some/protected/path"
+        self.request.path = self.request.path_info = reverse("my-account")
         self.request.user = make_user(authenticated=True, verified=True, staff=False)
 
         response = self.middleware(self.request)
 
         self.assertEqual(response.status_code, 200)
         self.get_response.assert_called_with(self.request)
+
+    def test_unknown_paths_pass_through_without_authentication_or_2fa(self):
+        for authenticated in [False, True]:
+            with self.subTest(authenticated=authenticated):
+                self.request.path = self.request.path_info = "/no-such-page/"
+                self.request.user = make_user(authenticated=authenticated, verified=False)
+
+                response = self.middleware(self.request)
+
+                self.assertIs(response, self.get_response.return_value)
+                self.get_response.assert_called_with(self.request)
+
+    @patch("webcaf.auth.resolve", side_effect=ValueError("Unexpected resolver failure"))
+    def test_unexpected_resolver_errors_are_not_suppressed(self, mock_resolve):
+        self.request.path = self.request.path_info = reverse("my-account")
+        self.request.user = make_user(authenticated=False)
+
+        with self.assertRaisesMessage(ValueError, "Unexpected resolver failure"):
+            self.middleware(self.request)
+
+    @patch("webcaf.auth.resolve", side_effect=Resolver404)
+    def test_resolution_uses_path_info_and_request_urlconf(self, mock_resolve):
+        self.request.path = "/webcaf/no-such-page/"
+        self.request.path_info = "/no-such-page/"
+        self.request.urlconf = "custom.urls"
+        self.request.user = make_user(authenticated=False)
+
+        self.middleware(self.request)
+
+        mock_resolve.assert_called_once_with("/no-such-page/", urlconf="custom.urls")

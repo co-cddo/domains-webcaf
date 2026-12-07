@@ -195,9 +195,7 @@ class AssessmentDoesNotExistHandlerMiddleware(AbstractAssessmentErrorHandlerMidd
         return isinstance(exception, Assessment.DoesNotExist)
 
     def handle_exception(self, request, exception):
-        return render(
-            request, "404.html", context={"assessment_not_found": "Assessment could not be found."}, status=404
-        )
+        return render(request, "404.html", status=404)
 
 
 class AssessmentNotSelectedHandlerMiddleware(AbstractAssessmentErrorHandlerMiddleware):

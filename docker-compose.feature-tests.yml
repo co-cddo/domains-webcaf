@@ -1,6 +1,7 @@
 # This file extends the base docker-compose.yml with the default One Login
 # configuration needed to run feature tests in a dedicated container.
 x-one-login-feature-variables: &one-login-feature-variables
+  DJANGO_SETTINGS_MODULE: features.settings
   SSO_MODE: one-login
   GOV_UK_ONE_LOGIN_CLIENT_ID: webcaf-local
   GOV_UK_ONE_LOGIN_PRIVATE_KEY_PATH: /run/secrets/one-login-private-key
@@ -49,6 +50,7 @@ services:
     volumes: !override
       - webcaf_home:/home/webcaf
       - static-data:/app/webcaf/static
+      - ./features:/app/features:ro
     secrets:
       - one-login-private-key
     healthcheck:
@@ -76,6 +78,7 @@ services:
       - python manage.py makemigrations --check --dry-run && python manage.py collectstatic --noinput && python manage.py migrate --noinput
     volumes: !override
       - static-data:/app/webcaf/static
+      - ./features:/app/features:ro
     secrets:
       - one-login-private-key
 

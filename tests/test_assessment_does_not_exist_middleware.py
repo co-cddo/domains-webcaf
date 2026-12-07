@@ -39,7 +39,7 @@ class AssessmentDoesNotExistHandlerMiddlewareTest(SimpleTestCase):
     @patch("webcaf.middleware.render")
     @patch("webcaf.middleware.AssessmentDoesNotExistHandlerMiddleware.logger")
     def test_authenticated_non_staff_user_receives_404_error_page(self, mock_logger, mock_render):
-        """Authenticated non-staff users should see the 404 error page with custom message."""
+        """Authenticated non-staff users should see the standard 404 error page."""
         mock_render.return_value = HttpResponse("Error page", status=404)
 
         def mock_get_response(_req):
@@ -55,9 +55,7 @@ class AssessmentDoesNotExistHandlerMiddlewareTest(SimpleTestCase):
         mock_logger.warning.assert_called_once_with("Handle assessment retrieval issue %s", "/edit-assessment/456/")
 
         # Verify render was called with correct parameters
-        mock_render.assert_called_once_with(
-            self.request, "404.html", context={"assessment_not_found": "Assessment could not be found."}, status=404
-        )
+        mock_render.assert_called_once_with(self.request, "404.html", status=404)
         self.assertEqual(response.status_code, 404)
 
     @patch("webcaf.middleware.AssessmentDoesNotExistHandlerMiddleware.logger")
@@ -119,15 +117,13 @@ class AssessmentDoesNotExistHandlerMiddlewareTest(SimpleTestCase):
         mock_logger.warning.assert_called_once_with("Handle assessment retrieval issue %s", "/assessment/999/")
 
         # Should show error page
-        mock_render.assert_called_once_with(
-            self.request, "404.html", context={"assessment_not_found": "Assessment could not be found."}, status=404
-        )
+        mock_render.assert_called_once_with(self.request, "404.html", status=404)
         self.assertEqual(response.status_code, 404)
 
     @patch("webcaf.middleware.render")
     @patch("webcaf.middleware.AssessmentDoesNotExistHandlerMiddleware.logger")
-    def test_error_message_content_in_context(self, mock_logger, mock_render):
-        """Verify the exact error message passed to the template context."""
+    def test_error_page_has_no_assessment_specific_context(self, mock_logger, mock_render):
+        """All missing pages use the same approved error content."""
         mock_render.return_value = HttpResponse("Error page", status=404)
 
         def mock_get_response(_req):
@@ -139,11 +135,7 @@ class AssessmentDoesNotExistHandlerMiddlewareTest(SimpleTestCase):
 
         middleware.process_exception(self.request, Assessment.DoesNotExist("Assessment not found"))
 
-        # Extract the context argument from the render call
-        call_args = mock_render.call_args
-        context = call_args[1]["context"]
-
-        self.assertEqual(context["assessment_not_found"], "Assessment could not be found.")
+        mock_render.assert_called_once_with(self.request, "404.html", status=404)
 
     @patch("webcaf.middleware.AssessmentDoesNotExistHandlerMiddleware.logger")
     def test_staff_status_takes_precedence(self, mock_logger):

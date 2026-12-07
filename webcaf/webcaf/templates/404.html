@@ -1,34 +1,28 @@
 {% extends "base.html" %}
-{% load govuk_frontend_django %}
-{% load static %}
 
 {% block title %}Page not found {{ block.super }}{% endblock %}
 
 {% block content %}
     <div class="govuk-grid-row">
         <div class="govuk-grid-column-two-thirds">
-            <h1 class="govuk-heading-xl">{% if assessment_not_found %} {{ assessment_not_found }}{% else %}Page not
-                found{% endif %}</h1>
+            <h1 class="govuk-heading-l">Page not found</h1>
             <p class="govuk-body">
-                There is no page at <strong>{{ request.path }}</strong>
+                If you typed the web address, check it is correct.
             </p>
-            <p class="govuk-body">This may be because:</p>
-            <ul class="govuk-list govuk-list--bullet">
-                {% if assessment_not_found %}
-                    <li>you tried to retrieve a submitted assessment</li>
-                {% endif %}
-                <li>you typed or pasted the web address incorrectly</li>
-                <li>you followed a web address from a search engine which does not exist</li>
-                <li>you followed a web address from the GOV.UK website which does not exist</li>
-                <li>you followed a web address from an external website which does not exist</li>
-            </ul>
             <p class="govuk-body">
-                If the web address is correct or you selected a link or button, email <code class="govspeak-code">webcaf@dsit.gov.uk</code>
-                for help.
+                If you pasted the web address, check you copied the whole address.
+            </p>
+            <p class="govuk-body">
+                If the web address is correct, or you selected a link or button, email
+                <a href="mailto:caf@localdigital.gov.uk" class="govuk-link">caf@localdigital.gov.uk</a>.
             </p>
 
             <p class="govuk-body">
-                <a href="/" class="govuk-link--no-visited-state">You can go back to the service's home page</a>.
+                {% if request.user.is_authenticated %}
+                    <a href="{% url 'my-account' %}" class="govuk-link">Go to your dashboard</a>
+                {% else %}
+                    <a href="{% url 'index' %}" class="govuk-link">Go to the start page</a>
+                {% endif %}
             </p>
         </div>
     </div>

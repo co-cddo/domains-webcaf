@@ -8,7 +8,7 @@ from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.forms import CharField, Form
-from django.http import HttpResponseNotFound
+from django.http import Http404
 from django.shortcuts import redirect
 from django.urls import reverse, reverse_lazy
 from django.utils.safestring import mark_safe
@@ -187,7 +187,7 @@ class BaseIndicatorsFormView(FormViewWithBreadcrumbs):
                 )
             )
         else:
-            return HttpResponseNotFound("Requested assessment could not be found.")
+            raise Http404("Requested assessment could not be found.")
 
         return FormView.form_valid(self, form)
 
