@@ -9,10 +9,12 @@ This module contains tests for the review view classes, specifically:
 import json
 from pathlib import Path
 
+from django.template.loader import render_to_string
 from django.test import Client, RequestFactory, TestCase
 from django.urls import reverse
+from freezegun import freeze_time
 
-from webcaf.webcaf.models import Assessment, Review
+from webcaf.webcaf.models import Assessment, Configuration, Review
 from webcaf.webcaf.views.assessor.review import DownloadReport
 
 FIXTURE_PATH = Path(__file__).parent.parent / "fixtures" / "completed_assessment_base.json"
@@ -104,6 +106,73 @@ class TestDownloadReportTemplateSelection(TestCase):
         view.kwargs = {"pk": self.independent_review.id}
         templates = view.get_template_names()
         self.assertEqual(templates[0], "review/review-report.html")
+
+    @freeze_time("2026-06-15 12:00:00")
+    def test_show_report_renders_download_buttons_for_peer_review(self):
+        """ShowReportView renders PDF and XLSX download buttons for peer review reports."""
+        Configuration.objects.get_or_create(
+            name="25/26 test",
+            defaults={
+                "config_data": {
+                    "current_assessment_period": "25/26",
+                    "assessment_period_end": "31 August 2026 11:59pm",
+                    "default_framework": "caf32",
+                }
+            },
+        )
+        url = reverse("show-report", kwargs={"pk": self.peer_review.id, "version": 1})
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Download as PDF")
+        self.assertContains(response, "Download data as XLSX")
+        self.assertContains(response, reverse("download-report", kwargs={"pk": self.peer_review.id, "version": 1}))
+        self.assertContains(
+            response, reverse("download-excel-report", kwargs={"pk": self.peer_review.id, "version": 1})
+        )
+
+    @freeze_time("2026-06-15 12:00:00")
+    def test_show_report_renders_download_buttons_for_independent_review(self):
+        """ShowReportView renders PDF and XLSX download buttons for IARR reports."""
+        Configuration.objects.get_or_create(
+            name="25/26 test",
+            defaults={
+                "config_data": {
+                    "current_assessment_period": "25/26",
+                    "assessment_period_end": "31 August 2026 11:59pm",
+                    "default_framework": "caf32",
+                }
+            },
+        )
+        url = reverse("show-report", kwargs={"pk": self.independent_review.id, "version": 1})
+        response = self.client.get(url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Download as PDF")
+        self.assertContains(response, "Download data as XLSX")
+        self.assertContains(
+            response, reverse("download-report", kwargs={"pk": self.independent_review.id, "version": 1})
+        )
+        self.assertContains(
+            response, reverse("download-excel-report", kwargs={"pk": self.independent_review.id, "version": 1})
+        )
+
+    def test_report_templates_hide_download_buttons_when_pdf_printing(self):
+        """Download buttons are omitted when rendering report templates for PDF output."""
+        request = self.factory.get("/")
+        request.user = self.user
+
+        for template_name, review in (
+            ("review/peer-review-report.html", self.peer_review),
+            ("review/review-report.html", self.independent_review),
+        ):
+            html = render_to_string(
+                template_name,
+                {"object_version": review, "object": review, "version": 1, "pdf_printing": True},
+                request=request,
+            )
+            self.assertNotIn("Download as PDF", html)
+            self.assertNotIn("Download data as XLSX", html)
 
 
 class TestDownloadExcelReportView(TestCase):

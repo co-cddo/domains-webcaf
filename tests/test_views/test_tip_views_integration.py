@@ -16,7 +16,8 @@ These cover:
 from datetime import datetime
 
 from django.contrib.auth.models import User
-from django.test import Client
+from django.template.loader import render_to_string
+from django.test import Client, RequestFactory
 from django.urls import reverse
 from freezegun import freeze_time
 
@@ -877,3 +878,43 @@ class TestTipRecommendationActionView(TipViewsSetupMixin, BaseViewTest):
         self.assertIn("must be 3 words or less", " ".join(errors["action_not_planned_reason"]))
         self.tip.refresh_from_db()
         self.assertIsNone(self.tip.get_action(self.priority_rec.id))
+
+
+@freeze_time("2050-01-15 10:00:00")
+class TestTipReportView(TipViewsSetupMixin, BaseViewTest):
+    """Integration tests for TipReportView download buttons."""
+
+    def setUp(self):
+        self._seed_review()
+
+    def test_tip_report_renders_download_buttons(self):
+        client, _ = _login_with_role(self, "organisation_lead")
+        url = reverse("tip:view-report", kwargs={"pk": self.tip.id})
+
+        resp = client.get(url)
+
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Download as PDF")
+        self.assertContains(resp, "Download data as XLSX")
+        self.assertContains(resp, f'href="{url}?mode=pdf"')
+        self.assertContains(resp, f'href="{url}?mode=excel"')
+
+    def test_tip_report_hides_download_buttons_when_pdf_printing(self):
+        client, _ = _login_with_role(self, "organisation_lead")
+        url = reverse("tip:view-report", kwargs={"pk": self.tip.id})
+        resp = client.get(url)
+
+        request = RequestFactory().get(url)
+        request.user = self.org_map[self.organisation_name]["users"]["organisation_lead"]
+        context = {
+            "object": self.tip,
+            "current_profile": resp.context["current_profile"],
+            "priority_recommendations": resp.context["priority_recommendations"],
+            "other_recommendations": resp.context["other_recommendations"],
+            "tag_line": resp.context["tag_line"],
+            "pdf_printing": True,
+        }
+        html = render_to_string("tip/report.html", context, request=request)
+
+        self.assertNotIn("Download as PDF", html)
+        self.assertNotIn("Download data as XLSX", html)
