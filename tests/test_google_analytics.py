@@ -9,6 +9,22 @@ from webcaf.context_processors import variable_page_content
 
 
 class GoogleAnalyticsContextProcessorTest(SimpleTestCase):
+    def test_context_controls_notice_on_any_page_except_cookies(self):
+        for analytics_id in ["G-XXXXXXXXXX", "GTM-TEST", "", "invalid"]:
+            for route in ["index", "help", "my-account", "cookies"]:
+                with self.subTest(analytics_id=analytics_id, route=route):
+                    request = SimpleNamespace(COOKIES={}, resolver_match=SimpleNamespace(view_name=route))
+                    with patch.dict("os.environ", {"GOOGLE_ANALYTICS_ID": analytics_id}):
+                        context = variable_page_content(request)
+                    self.assertEqual(
+                        context["show_cookie_banner"],
+                        analytics_id in ["G-XXXXXXXXXX", "GTM-TEST"] and route != "cookies",
+                    )
+
+    def test_requestless_rendering_does_not_offer_cookie_controls(self):
+        with patch.dict("os.environ", {"GOOGLE_ANALYTICS_ID": "G-XXXXXXXXXX"}):
+            self.assertFalse(variable_page_content(None)["show_cookie_banner"])
+
     def test_ga4_measurement_id_is_exposed_to_templates(self):
         with patch.dict("os.environ", {"GOOGLE_ANALYTICS_ID": "G-XXXXXXXXXX"}):
             context = variable_page_content(None)
@@ -46,6 +62,24 @@ class GoogleAnalyticsContextProcessorTest(SimpleTestCase):
 
 
 class GoogleAnalyticsTemplateTest(SimpleTestCase):
+    def test_gtm_noscript_requires_explicit_valid_consent(self):
+        for cookies, allowed in [
+            ({}, False),
+            ({"cookies_accepted": "true"}, False),
+            ({"cookies_preference_set": "true", "cookies_accepted": "invalid"}, False),
+            ({"cookies_preference_set": "true", "cookies_accepted": "false"}, False),
+            ({"cookies_preference_set": "true", "cookies_accepted": "true"}, True),
+        ]:
+            with self.subTest(cookies=cookies):
+                request = RequestFactory().get("/")
+                request.COOKIES = cookies
+                request.user = AnonymousUser()
+                request.csp_nonce = "test-nonce"
+                with patch.dict("os.environ", {"GOOGLE_ANALYTICS_ID": "GTM-TEST"}):
+                    html = render_to_string("base.html", request=request)
+
+                self.assertEqual("googletagmanager.com/ns.html" in html, allowed)
+
     def test_ga4_tag_is_inert_until_cookie_consent(self):
         request = RequestFactory().get("/")
         request.user = AnonymousUser()

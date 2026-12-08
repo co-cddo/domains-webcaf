@@ -1,6 +1,8 @@
 import os
 import re
 
+from webcaf.webcaf.utils.cookies import get_analytics_preference
+
 GA4_MEASUREMENT_ID_PATTERN = re.compile(r"G-[A-Z0-9]{10}", re.IGNORECASE)
 GTM_CONTAINER_ID_PATTERN = re.compile(r"GTM-[A-Z0-9]+", re.IGNORECASE)
 
@@ -39,5 +41,12 @@ def variable_page_content(request):
 
     resolver_match = getattr(request, "resolver_match", None)
     context["GOOGLE_ANALYTICS_PAGE_ID"] = getattr(resolver_match, "view_name", "") or "unmapped-page"
+    context["analytics_cookie_preference"] = get_analytics_preference(getattr(request, "COOKIES", {}))
+    context["show_cookie_banner"] = (
+        request is not None
+        and bool(context["GOOGLE_ANALYTICS_ID"])
+        and context["analytics_cookie_preference"] is None
+        and getattr(resolver_match, "view_name", "") != "cookies"
+    )
 
     return context

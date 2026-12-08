@@ -467,6 +467,9 @@ ALLOW_LOGOUT_GET_METHOD = True
 LOGIN_REDIRECT_URL = "/my-account/"
 LOGIN_REDIRECT_URL_FAILURE = "/authentication-error/"
 
+# Remember both acceptance and rejection across browser sessions for one year.
+COOKIE_PREFERENCE_MAX_AGE = 60 * 60 * 24 * 365
+
 # This is safe only while the application is reachable through a trusted proxy
 # that controls X-Forwarded-Proto. See docs/GOV_UK_ONE_LOGIN.md.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")

@@ -54,7 +54,7 @@
 <script nonce="{{ request.csp_nonce }}">
     document.body.className += ' js-enabled' + ('noModule' in HTMLScriptElement.prototype ? ' govuk-frontend-supported' : '');
 </script>
-{% if GOOGLE_ANALYTICS_TYPE == "gtm" %}
+{% if GOOGLE_ANALYTICS_TYPE == "gtm" and analytics_cookie_preference == "true" %}
     <!-- Google Tag Manager (noscript) -->
     <noscript>
         <iframe nonce="{{ request.csp_nonce }}"
@@ -69,39 +69,13 @@
 {% endblock %}
 
 {% block header %}
-    {% if GOOGLE_ANALYTICS_ID %}
-        <style nonce="{{ request.csp_nonce }}">
-            .cookie-banner {
-                display: none
-            }
-        </style>
-        <div class="cookie-banner" id="cookie-banner">
-            {% gds_cookie_banner %}
-                {% gds_cookie_banner_message headingText="Cookies on the Title service" %}
-                    <p class="govuk-body">We use essential cookies to make this website work.</p>
-                    <p class="govuk-body">We want to set additional cookies to remember your settings, understand how
-                        people use the
-                        service, and make improvements.</p>
-                    {% gds_cookie_banner_message_action text="Accept analytics cookies" %}
-                    {% gds_cookie_banner_message_action text="Reject analytics cookies" %}
-                    {% gds_cookie_banner_message_action text="View cookies" href="/cookies" %}
-                {% endgds_cookie_banner_message %}
-            {% endgds_cookie_banner %}
-        </div>
-
-        <div class="cookie-banner" id="cookie-banner-done">
-            {% gds_cookie_banner %}
-                {% gds_cookie_banner_message %}
-                    <p class="govuk-body">You have accepted additional cookies. You can <a href="/cookies">change your
-                        cookie
-                        settings</a> at any time.</p>
-                    {% gds_cookie_banner_message_action text="Hide this message" %}
-                {% endgds_cookie_banner_message %}
-            {% endgds_cookie_banner %}
-        </div>
-    {% endif %}
-
     {% include "layout/header.html" %}
+{% endblock %}
+
+{% block cookie_banner %}
+    {% if show_cookie_banner and not pdf_printing %}
+        {% include "partials/cookie_banner.html" %}
+    {% endif %}
 {% endblock %}
 
 {% block phase_banner %}

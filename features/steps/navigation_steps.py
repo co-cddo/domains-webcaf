@@ -494,9 +494,8 @@ def check_pdf_contains_text(context: Context):
 
 @step('cookies have been "{cookie_choice}"')
 def step_impl(context: Context, cookie_choice: str):
-    """
-    :type context: behave.runner.Context
-    """
+    """Save consent and return to the page needed by the surrounding scenario."""
+    original_url = context.page.url
     if cookie_choice == "accepted":
         button = context.page.get_by_role("button", name="Accept analytics cookies")
 
@@ -504,9 +503,8 @@ def step_impl(context: Context, cookie_choice: str):
         button = context.page.get_by_role("button", name="Reject analytics cookies")
     if button.is_visible():
         button.click()
-    hide_message_button = context.page.get_by_role("button", name="Hide this message")
-    if hide_message_button.is_visible():
-        hide_message_button.click()
+        expect(context.page.locator("#success-banner")).to_be_visible()
+        context.page.goto(original_url)
 
 
 @then('should see "{options}" in select box options')
