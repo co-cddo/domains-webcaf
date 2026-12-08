@@ -5,6 +5,20 @@
 {% block title %}{% if not object.is_approved %}Draft{% endif %} Targeted Improvement Plan -
     {{ block.super }}{% endblock %}
 {% block content %}
+    {% if not pdf_printing %}
+        <div class="govuk-button-group no_print">
+            <a href="{% url 'tip:view-report' pk=object.id %}?mode=pdf" target="_blank"
+               class="govuk-button govuk-button--secondary"
+               data-module="govuk-button">
+                Download as PDF
+            </a>
+            <a href="{% url 'tip:view-report' pk=object.id %}?mode=excel" target="_blank"
+               class="govuk-button govuk-button--secondary"
+               data-module="govuk-button">
+                Download data as XLSX
+            </a>
+        </div>
+    {% endif %}
 
     <header class="govuk-!-padding-top-6 govuk-!-padding-bottom-6 report-header" id="report-header">
         <div>
