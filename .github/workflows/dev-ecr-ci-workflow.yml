@@ -88,7 +88,7 @@ jobs:
       - name: Download current task definition
         run: |
           aws ecs describe-task-definition \
-            --task-definition default-webcaf-dev \
+            --task-definition mhclg-caf-app-service \
             --query taskDefinition > task-def.json
 
       - name: Fill in the new image ID in the Amazon ECS task definition
@@ -126,8 +126,8 @@ jobs:
         uses: aws-actions/amazon-ecs-deploy-task-definition@v2
         with:
           task-definition: ${{ steps.render-task-def.outputs.task-definition }}
-          service: webcaf-dev
-          cluster: default
+          service: mhclg-caf-app-service
+          cluster: mhclg-webcaf-ecs-cluster-dev
           wait-for-service-stability: true
 
       - name: Clean up local copy of task definition
