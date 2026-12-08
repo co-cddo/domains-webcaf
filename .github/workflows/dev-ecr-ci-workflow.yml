@@ -69,13 +69,13 @@ jobs:
           GOV_UK_ONE_LOGIN_PRIVATE_KEY: ${{ secrets.GOV_UK_ONE_LOGIN_PRIVATE_KEY }}
         run: |
           IMAGE_TAG=${GITHUB_SHA::7}   # short commit SHA as the tag
-          echo "Pushing image: $ECR_REGISTRY/$IMAGE_NAME:$IMAGE_TAG"
+          echo "Pushing image: $ECR_REGISTRY/mhclg-webcaf-ecr-dev/$IMAGE_NAME:$IMAGE_TAG"
           docker buildx build --platform linux/amd64 \
           --build-arg GOV_UK_ONE_LOGIN_PRIVATE_KEY="$GOV_UK_ONE_LOGIN_PRIVATE_KEY" \
-          -t $ECR_REGISTRY/caf/$IMAGE_NAME:$IMAGE_TAG \
+          -t $ECR_REGISTRY/mhclg-webcaf-ecr-dev/$IMAGE_NAME:$IMAGE_TAG \
           . --push;
           # Output the image URI for the CD job
-          echo "image-uri=$ECR_REGISTRY/caf/$IMAGE_NAME:$IMAGE_TAG" >> $GITHUB_OUTPUT
+          echo "image-uri=$ECR_REGISTRY/mhclg-webcaf-ecr-dev/$IMAGE_NAME:$IMAGE_TAG" >> $GITHUB_OUTPUT
 
   deploy:
       name: CD - Deploy to ECS
