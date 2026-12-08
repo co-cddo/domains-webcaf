@@ -96,7 +96,7 @@ jobs:
         uses: aws-actions/amazon-ecs-render-task-definition@v1
         with:
           task-definition: task-def.json
-          container-name: Main
+          container-name: app
           image: ${{ needs.build-and-push.outputs.image-uri }}
           # Pass environment variables
           environment-variables: |
