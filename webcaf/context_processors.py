@@ -1,10 +1,6 @@
 import os
-import re
 
-from webcaf.webcaf.utils.cookies import get_analytics_preference
-
-GA4_MEASUREMENT_ID_PATTERN = re.compile(r"G-[A-Z0-9]{10}", re.IGNORECASE)
-GTM_CONTAINER_ID_PATTERN = re.compile(r"GTM-[A-Z0-9]+", re.IGNORECASE)
+from webcaf.webcaf.utils.cookies import get_analytics_preference, get_google_analytics_config
 
 
 def variable_page_content(request):
@@ -28,16 +24,7 @@ def variable_page_content(request):
             "PHASE_CONTENT": "<div class='govuk-phase-banner__text'>Help us improve this service by <a class='govuk-link' href='https://forms.office.com/e/34eLTYNqnL' target='_blank'>reporting a problem or giving your feedback (opens in new tab)</a>.</div>",
         }
 
-    google_analytics_id = os.getenv("GOOGLE_ANALYTICS_ID", "").strip()
-    if GA4_MEASUREMENT_ID_PATTERN.fullmatch(google_analytics_id):
-        context["GOOGLE_ANALYTICS_ID"] = google_analytics_id.upper()
-        context["GOOGLE_ANALYTICS_TYPE"] = "ga4"
-    elif GTM_CONTAINER_ID_PATTERN.fullmatch(google_analytics_id):
-        context["GOOGLE_ANALYTICS_ID"] = google_analytics_id.upper()
-        context["GOOGLE_ANALYTICS_TYPE"] = "gtm"
-    else:
-        context["GOOGLE_ANALYTICS_ID"] = ""
-        context["GOOGLE_ANALYTICS_TYPE"] = ""
+    context["GOOGLE_ANALYTICS_ID"], context["GOOGLE_ANALYTICS_TYPE"] = get_google_analytics_config()
 
     resolver_match = getattr(request, "resolver_match", None)
     context["GOOGLE_ANALYTICS_PAGE_ID"] = getattr(resolver_match, "view_name", "") or "unmapped-page"

@@ -56,7 +56,7 @@ class CookieSettingsTest(TestCase):
         self.assertContains(response, "Reject analytics cookies")
         query = urlencode({"return_to": self.start_url})
         self.assertContains(response, f'href="{self.cookies_url}?{query}">View cookies</a>')
-        self.assertContains(response, f'<form method="post" action="{self.cookies_url}">')
+        self.assertContains(response, f'<form method="post" action="{self.cookies_url}" data-cookie-preference-form>')
         html = response.content.decode()
         self.assertLess(html.index("</header>"), html.index('id="cookie-banner"'))
         self.assertLess(html.index("govuk-service-navigation"), html.index('id="cookie-banner"'))
@@ -158,6 +158,7 @@ class CookieSettingsTest(TestCase):
             "Essential cookies",
             "We do not",
             "need to ask permission to use them.",
+            "We remember your cookie choice for up to 24 months.",
             "You can still use the whole service.",
             "Analytics cookies (optional)",
             "With your permission, we use Google Analytics",
@@ -357,7 +358,7 @@ class CookieSettingsTest(TestCase):
 
                 for name in ["cookies_preference_set", "cookies_accepted"]:
                     cookie = response.cookies[name]
-                    self.assertEqual(cookie["max-age"], settings.COOKIE_PREFERENCE_MAX_AGE)
+                    self.assertEqual(cookie["max-age"], 60 * 60 * 24 * 730)
                     self.assertTrue(cookie["expires"])
                     self.assertTrue(cookie["secure"])
                     self.assertEqual(cookie["path"], "/")
@@ -372,6 +373,32 @@ class CookieSettingsTest(TestCase):
 
         self.assertEqual(response.cookies["cookies_accepted"]["max-age"], 1234)
         self.assertFalse(response.cookies["cookies_accepted"]["secure"])
+
+    def test_rejection_expires_only_the_configured_ga4_cookies(self):
+        with patch.dict("os.environ", {"GOOGLE_ANALYTICS_ID": " g-abcdefghij "}):
+            response = self.save_preference("false", secure=True)
+
+        self.assertEqual({name for name in response.cookies if name.startswith("_ga")}, {"_ga", "_ga_ABCDEFGHIJ"})
+        for name in ["_ga", "_ga_ABCDEFGHIJ"]:
+            cookie = response.cookies[name]
+            self.assertEqual(cookie["max-age"], 0)
+            self.assertEqual(cookie["path"], "/")
+            self.assertEqual(cookie["domain"], "")
+        self.assertEqual(response.cookies["cookies_accepted"].value, "false")
+
+    def test_acceptance_and_invalid_posts_do_not_expire_ga4_cookies(self):
+        with patch.dict("os.environ", {"GOOGLE_ANALYTICS_ID": "G-ABCDEFGHIJ"}):
+            for preference in ["true", "invalid"]:
+                with self.subTest(preference=preference):
+                    response = self.save_preference(preference)
+                    self.assertNotIn("_ga", response.cookies)
+                    self.assertNotIn("_ga_ABCDEFGHIJ", response.cookies)
+
+    def test_rejection_does_not_expire_ga4_cookies_without_a_ga4_configuration(self):
+        with patch.dict("os.environ", {"GOOGLE_ANALYTICS_ID": "GTM-TEST"}):
+            response = self.save_preference("false")
+
+        self.assertNotIn("_ga", response.cookies)
 
     @override_settings(SESSION_COOKIE_SECURE=True)
     def test_secure_cookie_policy_cannot_be_downgraded_by_request_scheme(self):

@@ -268,9 +268,11 @@ validated as same-host and carried through validation, redirects and repeated sa
 
 The consent contract shared with analytics is `cookies_preference_set=true` together with
 `cookies_accepted=true` (accept) or `cookies_accepted=false` (reject). Missing or invalid values are not consent.
-Both cookies are host-only, use the root path and SameSite=Lax, and persist for 365 days via the Django setting
-`COOKIE_PREFERENCE_MAX_AGE`. They are Secure on HTTPS and when the deployed session-cookie policy requires it;
-they remain readable by the analytics JavaScript. Essential cookies are unaffected by either choice.
+Both cookies are host-only, use the root path and SameSite=Lax, and have a 24-month (730-day) lifetime via the Django
+setting `COOKIE_PREFERENCE_MAX_AGE`. Browsers may shorten this lifetime (for example,
+[Chrome limits cookies to 400 days](https://developer.chrome.com/blog/cookie-max-age-expires)). The cookies are Secure on
+HTTPS and when the deployed session-cookie policy requires it; they remain readable by the analytics JavaScript.
+Essential cookies are unaffected by either choice.
 
 Run the cookie browser scenarios with `make behave FEATURE_TEST_ARGS="-i cookies.feature"`.
 

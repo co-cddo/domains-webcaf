@@ -1,14 +1,31 @@
+import os
 import re
 import time
 
 from behave import step, then
 from playwright.sync_api import expect
 
+from features.util import ANALYTICS_URL
+
 RADIO_LABELS = {
     "true": "Use cookies that measure my website use",
     "false": "Do not use cookies that measure my website use",
 }
-ANALYTICS_URL = re.compile(r"https://[^/]*(?:googletagmanager\.com|google-analytics\.com|analytics\.google\.com)/")
+ANALYTICS_STORAGE_KEY = "webcaf_analytics_previous_page"
+GA4_TEST_TAG = """
+(() => {
+  const measurementId = new URL(document.currentScript.src).searchParams.get('id');
+  window.webcafTestAnalytics = eventName => {
+    if (window[`ga-disable-${measurementId}`]) {
+      return;
+    }
+    document.cookie = '_ga=test; path=/';
+    document.cookie = `_ga_${measurementId.slice(2)}=test; path=/`;
+    return fetch(`https://www.google-analytics.com/g/collect?en=${eventName}`, { mode: 'no-cors' });
+  };
+  window.webcafTestAnalytics('page_view');
+})();
+"""
 
 
 @then("the cookie notice is below the service navigation and above the phase banner")
@@ -163,10 +180,11 @@ def persistent_preference(context, preference):
     cookies = [
         cookie
         for cookie in context.page.context.cookies()
-        if cookie["name"] in ("cookies_preference_set", "cookies_accepted")
+        if cookie["name"] in ("cookies_preference_set", "cookies_accepted") and cookie["expires"] > time.time()
     ]
     browser_context = context.browser.new_context()
     try:
+        browser_context.route(ANALYTICS_URL, lambda route: route.abort())
         browser_context.add_cookies(cookies)
         page = browser_context.new_page()
         page.goto(context.config.userdata["base_url"] + "/")
@@ -202,37 +220,123 @@ def narrow_keyboard_journey(context):
         browser_context.close()
 
 
-@then("analytics requests follow the saved cookie preference")
-def analytics_consent(context):
+@then('analytics requests follow the saved cookie preference after banner "{action}"')
+def analytics_consent(context, action):
     browser_context = context.browser.new_context()
     requests = []
+    base_url = context.config.userdata["base_url"]
+    measurement_id = os.environ["GOOGLE_ANALYTICS_ID"]
+    analytics_cookies = {"_ga", f"_ga_{measurement_id.removeprefix('G-')}"}
+    opt_out = f'window["ga-disable-{measurement_id}"] === true'
 
     def record_analytics(route):
-        requests.append(route.request.url)
-        route.fulfill(status=200, content_type="application/javascript", body="")
+        url = route.request.url
+        requests.append(url)
+        if "/gtag/js?" in url:
+            route.fulfill(status=200, content_type="application/javascript", body=GA4_TEST_TAG)
+        else:
+            route.fulfill(status=204)
 
     browser_context.route(ANALYTICS_URL, record_analytics)
     try:
         page = browser_context.new_page()
-        page.goto(context.config.userdata["base_url"] + "/")
+        page.goto(base_url + "/")
         page.wait_for_load_state("networkidle")
         assert not requests, "Analytics must not load before a choice"
-        page.get_by_role("button", name="Reject analytics cookies").click()
-        page.wait_for_load_state("networkidle")
-        assert not requests, "Analytics must not load after rejection"
-        page.get_by_role("radio", name=RADIO_LABELS["true"], exact=True).check()
-        page.get_by_role("button", name="Save cookie settings").click()
+        assert analytics_cookies.isdisjoint(cookie["name"] for cookie in browser_context.cookies())
+        assert page.evaluate("key => sessionStorage.getItem(key)", ANALYTICS_STORAGE_KEY) is None
+
+        page.get_by_role("button", name=f"{action} analytics cookies").click()
+        if action == "Reject":
+            page.wait_for_load_state("networkidle")
+            assert not requests, "Analytics must not load after rejection"
+            page.get_by_role("radio", name=RADIO_LABELS["true"], exact=True).check()
+            page.get_by_role("button", name="Save cookie settings").click()
         page.wait_for_load_state("networkidle")
         expect(page.locator("#activated-analytics-script")).to_have_count(1)
-        assert requests, "Analytics must load on the settings page after acceptance"
+        assert any(f"/gtag/js?id={measurement_id}" in url for url in requests)
+        assert any("/g/collect?en=page_view" in url for url in requests)
+        assert analytics_cookies.issubset(cookie["name"] for cookie in browser_context.cookies())
+        assert page.evaluate("key => sessionStorage.getItem(key)", ANALYTICS_STORAGE_KEY)
+
+        browser_context.add_cookies([{"name": "_ga_OTHERSTREAM", "value": "keep", "url": base_url}])
+        other_page = browser_context.new_page()
+        other_page.goto(base_url + "/")
+        other_page.wait_for_load_state("networkidle")
+        assert other_page.evaluate("key => sessionStorage.getItem(key)", ANALYTICS_STORAGE_KEY)
+        assert not other_page.evaluate(opt_out)
+
         requests.clear()
         page.get_by_role("radio", name=RADIO_LABELS["false"], exact=True).check()
-        page.get_by_role("button", name="Save cookie settings").click()
+        save_button = page.get_by_role("button", name="Save cookie settings")
+        # Pause at the submit event so we can probe the tag in the original document.
+        save_button.evaluate(
+            "button => button.form.addEventListener('submit', event => event.preventDefault(), { once: true })"
+        )
+        save_button.click()
+        assert page.evaluate(opt_out), "The still-loaded tag must stop before navigation"
+        assert page.evaluate("Cookies.get('cookies_accepted')") == "true"
+        page.evaluate("() => window.webcafTestAnalytics('withdrawal_probe')")
+        assert not requests, "Withdrawing must stop requests from the submitting page"
+
+        with page.expect_event("domcontentloaded"):
+            save_button.click()
+
+        expect(page.locator("#success-banner")).to_be_visible()
         page.wait_for_load_state("networkidle")
         assert not requests, "Analytics must not reload after withdrawing consent"
         expect(page.locator("#activated-analytics-script")).to_have_count(0)
+        cookie_values = {cookie["name"]: cookie["value"] for cookie in browser_context.cookies()}
+        assert cookie_values["cookies_accepted"] == "false"
+        assert cookie_values["_ga_OTHERSTREAM"] == "keep"
+        assert analytics_cookies.isdisjoint(cookie_values)
+        assert page.evaluate("key => sessionStorage.getItem(key)", ANALYTICS_STORAGE_KEY) is None
+
+        other_page.wait_for_function(opt_out)
+        other_page.evaluate("() => window.webcafTestAnalytics('other_tab_probe')")
+        assert other_page.evaluate("key => sessionStorage.getItem(key)", ANALYTICS_STORAGE_KEY) is None
         page.get_by_role("link", name="Get help", exact=True).click()
         page.wait_for_load_state("networkidle")
+        page.go_back()
+        page.wait_for_load_state("networkidle")
         assert not requests, "Rejection must apply to other pages too"
+        assert analytics_cookies.isdisjoint(cookie["name"] for cookie in browser_context.cookies())
     finally:
         browser_context.close()
+
+
+@then("analytics stays off without a valid saved choice")
+def invalid_analytics_preference(context):
+    base_url = context.config.userdata["base_url"]
+    expired = time.time() - 60
+    for marker, choice, expiry in [(None, "true", None), ("true", "invalid", None), ("true", "true", expired)]:
+        browser_context = context.browser.new_context()
+        requests = []
+
+        def record_analytics(route):
+            requests.append(route.request.url)
+            route.abort()
+
+        browser_context.route(ANALYTICS_URL, record_analytics)
+        try:
+            browser_context.add_cookies([{"name": "cookies_accepted", "value": choice, "url": base_url}])
+            if marker is not None:
+                cookie = {"name": "cookies_preference_set", "value": marker, "url": base_url}
+                if expiry is not None:
+                    cookie["expires"] = expiry
+                browser_context.add_cookies([cookie])
+            page = browser_context.new_page()
+            page.goto(base_url + "/")
+            page.wait_for_load_state("networkidle")
+            expect(page.locator("#cookie-banner")).to_be_visible()
+            assert not requests, "Analytics must not load without a valid consent pair"
+        finally:
+            browser_context.close()
+
+
+@then('the saved system is "{system}" and analytics is still rejected')
+def saved_system_with_analytics_rejected(context, system):
+    page = context.page
+    expect(page.locator("#system_id option:checked")).to_have_text(system)
+    expect(page.locator("#activated-analytics-script")).to_have_count(0)
+    assert {cookie["name"]: cookie["value"] for cookie in page.context.cookies()}["cookies_accepted"] == "false"

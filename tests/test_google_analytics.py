@@ -96,7 +96,9 @@ class GoogleAnalyticsTemplateTest(SimpleTestCase):
         )
 
         self.assertIn('type="unknown/type" id="google-analytics-script" data-analytics-script', html)
+        self.assertIn('data-ga4-measurement-id="G-XXXXXXXXXX"', html)
         self.assertIn("https://www.googletagmanager.com/gtag/js?id=", html)
+        self.assertIn("'cookie_domain':'none'", html)
         self.assertIn(
             "'page_title':'Complete a WebCAF self-assessment'",
             html,

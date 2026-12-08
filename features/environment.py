@@ -13,7 +13,7 @@ from django.db.models.functions import Lower, Replace
 from playwright.sync_api import Page, sync_playwright
 
 from features.one_login_simulator import configure_identity
-from features.util import ORM_EXECUTOR, run_async_orm
+from features.util import ANALYTICS_URL, ORM_EXECUTOR, run_async_orm
 
 
 def before_all(context):
@@ -28,6 +28,7 @@ def before_all(context):
     context.browser = context.playwright.chromium.launch(headless=headless_testing)
     context.browser.new_context()
     context.page = context.browser.new_page()
+    context.page.context.route(ANALYTICS_URL, lambda route: route.abort())
 
 
 def write_report_environment(config):

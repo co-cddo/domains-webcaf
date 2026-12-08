@@ -1,6 +1,11 @@
 import concurrent.futures
+import re
 
 from django.db import close_old_connections
+
+ANALYTICS_URL = re.compile(
+    r"^https://(?:[^/]+\.)?(?:googletagmanager\.com|google-analytics\.com|analytics\.google\.com)/"
+)
 
 # Create a thread pool executor
 ORM_EXECUTOR = concurrent.futures.ThreadPoolExecutor(max_workers=4)

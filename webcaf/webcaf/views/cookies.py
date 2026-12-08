@@ -7,7 +7,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.generic import FormView
 
 from webcaf.webcaf.forms.cookies import CookieSettingsForm
-from webcaf.webcaf.utils.cookies import get_analytics_preference
+from webcaf.webcaf.utils.cookies import get_analytics_preference, get_google_analytics_config
 
 
 class CookieSettingsView(FormView):
@@ -51,9 +51,10 @@ class CookieSettingsView(FormView):
     def form_valid(self, form):
         messages.success(self.request, "Your cookie settings were saved", extra_tags="cookie-settings")
         response = super().form_valid(form)
+        preference = form.cleaned_data["analytics"]
         for name, value in {
             "cookies_preference_set": "true",
-            "cookies_accepted": form.cleaned_data["analytics"],
+            "cookies_accepted": preference,
         }.items():
             response.set_cookie(
                 name,
@@ -63,4 +64,10 @@ class CookieSettingsView(FormView):
                 secure=settings.SESSION_COOKIE_SECURE or self.request.is_secure(),
                 samesite="Lax",
             )
+
+        measurement_id, analytics_type = get_google_analytics_config()
+        if preference == "false" and analytics_type == "ga4":
+            for name in ("_ga", f"_ga_{measurement_id.removeprefix('G-')}"):
+                response.delete_cookie(name, path="/")
+
         return response

@@ -9,6 +9,7 @@
             {% for message in messages %}
                 {% if message.extra_tags == "cookie-settings" %}
                     <div id="success-banner" class="govuk-notification-banner govuk-notification-banner--success"
+                         data-cookie-preference-saved
                          role="alert" aria-labelledby="govuk-notification-banner-title"
                          data-module="govuk-notification-banner">
                         <div class="govuk-notification-banner__header">
@@ -33,10 +34,12 @@
             <h2 class="govuk-heading-m">Essential cookies</h2>
             <p class="govuk-body">Essential cookies keep you signed in and remember your cookie settings. We do not
                 need to ask permission to use them.</p>
+            <p class="govuk-body">We remember your cookie choice for up to 24 months. Your browser may remove the
+                cookies sooner.</p>
             <p class="govuk-body">If you choose not to use analytics cookies, we will still use essential cookies.
                 You can still use the whole service.</p>
 
-            <form method="post" action="{% url 'cookies' %}" novalidate>
+            <form method="post" action="{% url 'cookies' %}" data-cookie-preference-form novalidate>
                 {% csrf_token %}
                 <input type="hidden" name="return_to" value="{{ cookie_return_url }}">
                 <div class="govuk-form-group{% if form.analytics.errors %} govuk-form-group--error{% endif %}">

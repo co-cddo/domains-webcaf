@@ -165,5 +165,26 @@ Feature: Cookie notice and settings
   Scenario: Cookie controls fit a narrow screen and work with a keyboard
     Then the cookie journey works on a narrow screen with a keyboard
 
-  Scenario: Analytics only starts with consent and stops after rejection
-    Then analytics requests follow the saved cookie preference
+  Scenario Outline: Analytics starts only after acceptance and stops on withdrawal
+    Then analytics requests follow the saved cookie preference after banner "<action>"
+
+    Examples:
+      | action |
+      | Accept |
+      | Reject |
+
+  Scenario: Incomplete, invalid and expired choices cannot enable analytics
+    Then analytics stays off without a valid saved choice
+
+  Scenario: A signed-in user can save draft assessment details after rejecting analytics
+    Given Organisation "Ministry of Agriculture" of type "ministerial-department" exists with systems "System 1, System 2"
+    And the user "other@example.gov.uk" exists
+    And User "other@example.gov.uk" has the profile "GovAssure lead" assigned in "Ministry of Agriculture"
+    And cookies have been "rejected"
+    And the user signs in with One Login as "other@example.gov.uk"
+    When click button with text "Start a self-assessment"
+    And click link with text "Provide system details"
+    And select select box with value "System 2"
+    And click button with text "Save and continue"
+    And click link with text "Provide system details"
+    Then the saved system is "System 2" and analytics is still rejected
