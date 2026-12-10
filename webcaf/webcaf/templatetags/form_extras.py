@@ -28,7 +28,8 @@ register = template.Library()
 @register.filter
 def filter_fields(form, prefix):
     """
-    Filter the fields of a form based on a specific prefix. This function retrieves all fields
+    Filter the fields of a form based on a specific prefix. This function retrieves all
+    fields
     from the provided form whose names start with the given prefix and do not end with
     "_comment".
 
@@ -45,7 +46,8 @@ def filter_fields(form, prefix):
 @register.simple_tag
 def get_comment_field(form, field_name, prefix: Optional[str] = None):
     """
-    Retrieve a comment field from the given form based on the specified field name and choice.
+    Retrieve a comment field from the given form based on the specified field name and
+    choice.
 
     This function searches through the fields in the form for a field whose name
     matches the pattern of starting with the given field_name and ending with
@@ -85,18 +87,42 @@ def get_outcome_details(assessment, outcome_id):
 
     :param assessment: The assessment object containing multiple sections and outcomes.
     :type assessment: Assessment
-    :param outcome_id: The unique identifier of the outcome for which details are retrieved.
+    :param outcome_id: The unique identifier of the outcome for which details are
+    retrieved.
     :type outcome_id: str
-    :return: A dictionary containing the completion status and additional indicator statuses
+    :return: A dictionary containing the completion status and additional indicator
+    statuses
         if the section exists; otherwise, an empty dictionary.
     :rtype: dict
     """
     outcome_details = {}
     section = assessment.get_section_by_outcome_id(outcome_id)
     # Confirmation is present in the data
-    outcome_details["complete"] = "confirmation" in section if section else False
+    outcome_details["complete"] = (
+        section.get("confirmation", {}).get("confirm_outcome") == "confirm"
+        and section.get("confirmation", {}).get("confirm_outcome_confirm_comment") not in [None, ""]
+        if section
+        else False
+    )
 
     return outcome_details | IndicatorStatusChecker.get_status_for_indicator(section) if section else {}
+
+
+@register.simple_tag()
+def is_outcome_partially_complete(assessment, outcome_id):
+    """
+    Check if a specific outcome within an assessment is partially complete.
+    This is checked by verifying if the outcome section has a confirmation and if the
+    confirmation comment is empty or None.
+    :return: True if the outcome is partially complete, False otherwise.
+    :rtype: bool
+    """
+    section = assessment.get_section_by_outcome_id(outcome_id)
+    # Confirmation is present in the data
+    return section and (
+        section.get("confirmation", {}).get("confirm_outcome") == "confirm"
+        and section.get("confirmation", {}).get("confirm_outcome_confirm_comment") in [None, ""]
+    )
 
 
 @register.simple_tag()
@@ -140,13 +166,16 @@ def is_final_objective(objective_id, assessment):
 @register.simple_tag()
 def next_objective(objective_id, assessment):
     """
-    Retrieves the identifier for the next objective based on the current objective ID. The function
-    uses a predefined list of objective IDs to determine the next item in sequence. If the current
+    Retrieves the identifier for the next objective based on the current objective ID.
+    The function
+    uses a predefined list of objective IDs to determine the next item in sequence. If
+    the current
     objective ID is the last in the list, None is returned.
 
     :param objetive_id: The current objective ID.
     :type objetive_id: str
-    :return: The identifier for the next objective in sequence or None if the current objective ID
+    :return: The identifier for the next objective in sequence or None if the current
+    objective ID
              is the last in the list.
     :rtype: str or None
     """
@@ -158,8 +187,10 @@ def next_objective(objective_id, assessment):
 @register.simple_tag()
 def is_objective_complete(assessment_id, objective_id):
     """
-    Determines whether all outcomes associated with a specific objective in a given assessment
-    have been completed. It evaluates the sections associated with the objective and checks
+    Determines whether all outcomes associated with a specific objective in a given
+    assessment
+    have been completed. It evaluates the sections associated with the objective and
+    checks
     if all the required outcomes have been confirmed as completed.
 
     :param assessment_id: ID of the assessment to be evaluated
@@ -286,7 +317,8 @@ def get_action_name(status: str) -> str:
 def get_review_count(user_profile: UserProfile) -> int:
     """
     Fetches the count of reviews for a specific user's organisation based on the current
-    assessment period defined in the system's default configuration. This function performs
+    assessment period defined in the system's default configuration. This function
+    performs
     a query to count the reviews associated with the user's organisation and the currently
     active assessment period.
 
@@ -310,15 +342,21 @@ def get_review_count(user_profile: UserProfile) -> int:
 @register.simple_tag()
 def get_tip_count(user_profile: UserProfile) -> int:
     """
-    Retrieve the total count of tips associated with a user's organization that meet specific criteria.
+    Retrieve the total count of tips associated with a user's organization that meet
+    specific criteria.
 
-    This function calculates the number of tips linked to reviews falling under assessments that are
-    submitted and belong to the organization of the provided user profile. Additionally, it excludes
-    reviews that have not been finalized based on the presence of relevant finalization data.
-    This function performs a query to count the reviews associated with the user's organisation and the currently
+    This function calculates the number of tips linked to reviews falling under
+    assessments that are
+    submitted and belong to the organization of the provided user profile.
+    Additionally, it excludes
+    reviews that have not been finalized based on the presence of relevant finalization
+    data.
+    This function performs a query to count the reviews associated with the user's
+    organisation and the currently
     active assessment period.
 
-    :param user_profile: The user profile used to determine the organization context for filtering reviews.
+    :param user_profile: The user profile used to determine the organization context
+    for filtering reviews.
     :type user_profile: UserProfile
     :return: The count of tips meeting the specified criteria.
     :rtype: int
@@ -345,14 +383,19 @@ def indicator_min_profile_requirement_met(
 ) -> str | tuple[str, str]:
     """
     Get the minimum profile requirement status for an indicator in an assessment.
-    if return_min_required_status is false, then return Yes or Not met as the response else return a tuple
+    if return_min_required_status is false, then return Yes or Not met as the response
+    else return a tuple
     with (Yes or Not met, min required status) as the response.
-    :param assessment: The assessment object containing the indicator's profile requirements (through the CAF spec)
+    :param assessment: The assessment object containing the indicator's profile
+    requirements (through the CAF spec)
     :param principal_id: The ID of the principal associated with the indicator
-    :param indicator_id: The ID of the indicator to retrieve the minimum profile requirement for
+    :param indicator_id: The ID of the indicator to retrieve the minimum profile
+    requirement for
     :param status: The current status of the indicator
-    :param return_min_required_status: Whether to return the minimum required status along with the Yes/Not met response
-    :return: The minimum profile requirement status as a string (Yes or Not met) or a tuple with (Yes or Not met, min required status)
+    :param return_min_required_status: Whether to return the minimum required status
+    along with the Yes/Not met response
+    :return: The minimum profile requirement status as a string (Yes or Not met) or a
+    tuple with (Yes or Not met, min required status)
     """
     return IndicatorStatusChecker.indicator_min_profile_requirement_met(
         assessment, principal_id, indicator_id, status, return_min_required_status
@@ -361,10 +404,12 @@ def indicator_min_profile_requirement_met(
 
 @register.simple_tag()
 def is_duplicate_questions_present(form: Form) -> bool:
-    """Determines whether any question fields in the provided form are labeled as identical to others.
+    """Determines whether any question fields in the provided form are labeled as
+    identical to others.
 
     :param form: The Django form instance to check.
-    :return: True if any question fields have a label suffix indicating they are identical to another field, False otherwise.
+    :return: True if any question fields have a label suffix indicating they are
+    identical to another field, False otherwise.
     """
     for field_name, field in form.fields.items():
         if field.label_suffix and field.label_suffix.startswith("identical to"):
@@ -375,12 +420,15 @@ def is_duplicate_questions_present(form: Form) -> bool:
 @register.simple_tag
 def generate_assessment_progress_indicators(assessment: Assessment, principle_question: str = "") -> dict[str, Any]:
     """
-    Returns a dict of figures calculated to show caf assessment progress calucluated using the
+    Returns a dict of figures calculated to show caf assessment progress calucluated
+    using the
     caf and the saved assessment
 
-    :param assessment: The assessment model contianing the data for the current assessment being completed
+    :param assessment: The assessment model contianing the data for the current
+    assessment being completed
     :type assessment: Assessment
-    :param principle_question: This is the question code of the principle for the page the user is currently
+    :param principle_question: This is the question code of the principle for the page
+    the user is currently
         on, e.g. B1.a
     :type principle_question: str
     """
@@ -401,16 +449,20 @@ def generate_assessment_progress_indicators(assessment: Assessment, principle_qu
         progress_dict["principle_name"] = section_detail["principles"][principle]["title"]
 
     outcomes_from_spec = [k for s in sections for p in s["principles"].values() for k in p["outcomes"]]
-    # calculate the number of completed outcomes across the whole assessment, this is indicative of
+    # calculate the number of completed outcomes across the whole assessment, this is
+    # indicative of
     # having completed a previous indicator page and confirming its completion
     confirmed_in_assessment = [
         p
         for p in assessment.assessments_data
         if assessment.assessments_data[p].get("confirmation", {}).get("confirm_outcome") == "confirm"
+        and assessment.assessments_data[p].get("confirmation", {}).get("confirm_outcome_confirm_comment")
+        not in [None, ""]
     ]
 
     # Filter out genuine outcomes from the spec that are confirmed in the assessment,
-    # this is indicative of having completed a previous indicator page and confirming its completion
+    # this is indicative of having completed a previous indicator page and confirming
+    # its completion
     completed_outcomes = sum(1 for x in confirmed_in_assessment if x in outcomes_from_spec)
     # calculate the number of total outcomes across the whole caf
     total_outcomes = len(outcomes_from_spec)
@@ -589,7 +641,8 @@ def remove_prefix(value, prefix):
     Remove a prefix from a value if it exists
     :param value: The value to remove the prefix from
     :param prefix: The prefix to remove
-    :return: The value with the prefix removed, or the original value if the prefix does not exist
+    :return: The value with the prefix removed, or the original value if the prefix
+    does not exist
     """
     if value is None:
         return value

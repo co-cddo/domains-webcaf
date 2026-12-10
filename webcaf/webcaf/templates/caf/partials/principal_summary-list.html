@@ -61,6 +61,12 @@
                                href="{% url indicator_url %}">
                                 Add your answers<span
                                     class="govuk-visually-hidden"> Add answers to {{ outcome.code }}&nbsp;{{ outcome.title|lower|capfirst }}</span></a>
+                            {% is_outcome_partially_complete assessment outcome.code as is_partially_complete %}
+                            {% if is_partially_complete %}
+                                <strong class="govuk-tag govuk-tag--grey govuk-!-margin-top-1">
+                                    Partially complete
+                                </strong>
+                            {% endif %}
                         {% endwith %}
                     </dd>
 

@@ -443,8 +443,8 @@ def fill_outcome_confirm(context: Context, outcome_status: str, outcome_comment:
 
     assert radio_checked, "No radio button found for confirming outcome"
     enter_text(context, outcome_comment, "id_confirm_outcome_confirm_comment")
-    page.locator("button[type='submit']").wait_for(state="visible")
-    page.locator("button[type='submit']").click()
+    page.locator("button[value='save-and-validate']").wait_for(state="visible")
+    page.locator("button[value='save-and-validate']").click()
 
 
 @step("get assessment id from url and add to context")

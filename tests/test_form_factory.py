@@ -32,16 +32,48 @@ class FormFactoryTestCase(TestCase):
                     "type": "choice",
                     "choices": [("a", "Option A")],
                 },
+                {
+                    "name": "comment",
+                    "label": "Comment",
+                    "type": "text",
+                    "required": False,
+                    "widget_attrs": {"max_words": 2},
+                },
             ]
         )
         form_class = create_form(provider)
 
-        normal_form = form_class(data={})
-        self.assertFalse(normal_form.is_valid())
-
-        save_only_form = form_class(data={"save_action": "save-only"})
+        save_only_form = form_class(data={"save_action": "save-only", "comment": "one two"})
         self.assertTrue(save_only_form.is_save_only())
         self.assertTrue(save_only_form.is_valid())
+
+        over_limit_save_only_form = form_class(data={"save_action": "save-only", "comment": "one two three"})
+        self.assertFalse(over_limit_save_only_form.is_valid())
+        self.assertEqual(list(over_limit_save_only_form.errors), ["comment"])
+
+    def test_regular_submission_runs_required_and_word_count_validation(self):
+        provider = MockProvider(
+            field_defs=[
+                {"name": "required_text", "label": "Required text", "type": "text", "required": True},
+                {
+                    "name": "required_choice",
+                    "label": "Required choice",
+                    "type": "choice",
+                    "choices": [("a", "Option A")],
+                },
+                {
+                    "name": "comment",
+                    "label": "Comment",
+                    "type": "text",
+                    "required": False,
+                    "widget_attrs": {"max_words": 2},
+                },
+            ]
+        )
+        form = create_form(provider)(data={"comment": "one two three"})
+
+        self.assertFalse(form.is_valid())
+        self.assertCountEqual(form.errors, ["required_text", "required_choice", "comment"])
 
     def test_boolean_field_has_correct_field_type_and_attributes(self):
         provider = MockProvider(
