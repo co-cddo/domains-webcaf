@@ -181,11 +181,18 @@ class BaseIndicatorsFormView(FormViewWithBreadcrumbs):
                             "confirm_outcome_confirm_comment",
                         ]
                     }
+
                     self.logger.info(
                         f"Updated assessment data for class {self.class_id} as the "
                         f"answers have changed status is {current_outcome_status}."
                     )
+
             assessment.assessments_data[self.class_id][self.stage] = form.cleaned_data
+            if assessment.assessments_data[self.class_id].get("confirmation"):
+                if form.is_save_only():
+                    assessment.assessments_data[self.class_id].get("confirmation")["draft"] = True
+                else:
+                    assessment.assessments_data[self.class_id].get("confirmation").pop("draft", None)
             assessment.last_updated_by = current_user_profile.user
             assessment.save()
             self.logger.info(
@@ -381,26 +388,28 @@ class OutcomeConfirmationView(BaseIndicatorsFormView):
     @assessment_required
     def form_valid(self, form):
         cleaned_data = form.cleaned_data
-        outcome = cleaned_data["confirm_outcome"]
+        outcome = cleaned_data.get("confirm_outcome", "")
         assessment = SessionUtil.get_current_assessment(self.request)
 
-        if not outcome.startswith("back_to_achieved"):
-            #     Validate if the user has provided justification text for changing the
-            #     outcome
-            #     Find out what it was changed to
-            comment_for_the_change = cleaned_data.get(f"confirm_outcome_{outcome}_comment")
-            if not comment_for_the_change:
-                form.initial.update(form.cleaned_data)
-                form.add_error(
-                    f"confirm_outcome_{outcome}_comment", ValidationError("Provide a contributing outcome summary")
-                )
-            # We directly call super as we don't want to call form_invalid here.'This
-            # is because
-            # form_invalid will us purly to capture non selected questions and we
-            # cannot have
-            # optional logic to handle this.
-        else:
-            return redirect(reverse_lazy(f"{assessment.framework}_indicators_{self.class_id}"))
+        # Save only path
+        if not form.is_save_only():
+            # When user clicks save and continue.
+            if not outcome.startswith("back_to_achieved"):
+                #     Validate if the user has provided justification text for changing
+                #     the outcome find out what it was changed to
+                comment_for_the_change = cleaned_data.get(f"confirm_outcome_{outcome}_comment")
+                if not comment_for_the_change:
+                    form.initial.update(form.cleaned_data)
+                    form.add_error(
+                        f"confirm_outcome_{outcome}_comment", ValidationError("Provide a contributing outcome summary")
+                    )
+                # We directly call super as we don't want to call form_invalid here.'This
+                # is because
+                # form_invalid will us purly to capture non selected questions and we
+                # cannot have
+                # optional logic to handle this.
+            else:
+                return redirect(reverse_lazy(f"{assessment.framework}_indicators_{self.class_id}"))
 
         if form.errors:
             return super().form_invalid(form)

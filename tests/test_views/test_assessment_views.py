@@ -1,3 +1,6 @@
+import json
+from pathlib import Path
+
 from django.urls import reverse
 from freezegun import freeze_time
 
@@ -168,6 +171,24 @@ class TestEditAssessmentViews(SetupAssessmentTestData):
         assessment = Assessment.objects.get(id=self.assessment.id)
         self.assertEqual(assessment.review_type, "independent")
         self.assertRedirects(response, self.edit_review_type_url)
+
+    def test_draft_outcome_confirmation_prevents_self_assessment_submission(self):
+        fixture_path = Path(__file__).resolve().parents[2] / "features/data/alice_completed_assessment.json"
+        with fixture_path.open() as fixture_file:
+            assessments_data = json.load(fixture_file)
+        assessments_data["A1.a"]["confirmation"]["draft"] = True
+        self.assessment.assessments_data = assessments_data
+        self.assessment.save()
+
+        response = self.client.get(self.edit_assessment_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Complete the full self-assessment")
+        self.assertContains(response, "Cannot start yet")
+        self.assertNotRegex(
+            response.content.decode(),
+            r"(?is)<a\b[^>]*>(?:(?!</a>).)*Complete the full self-assessment(?:(?!</a>).)*</a>",
+        )
 
     @freeze_time("2050-01-15 10:00:00")
     def test_edit_assessment_context_contains_correct_assessment_period_and_cutoff_values(self):

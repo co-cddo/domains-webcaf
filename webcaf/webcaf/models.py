@@ -272,6 +272,26 @@ class Assessment(ReferenceGeneratorMixin, models.Model):
             return self.assessments_data.get(outcome_id, None)
         return None
 
+    def is_outcome_confirmation_in_draft(self, outcome_id: str) -> bool:
+        """
+        Returns True if the outcome confirmation is in draft, False otherwise
+        Can be used to check if the user is still working on the confirmation.
+
+        """
+        section = self.get_section_by_outcome_id(outcome_id)
+        return section and section.get("confirmation", {}).get("draft", False)
+
+    def is_outcome_confirmed(self, outcome_id: str):
+        """
+        Returns True if the outcome is confirmed, False otherwise
+        """
+        section = self.get_section_by_outcome_id(outcome_id)
+        return (
+            section
+            and section.get("confirmation", {}).get("confirm_outcome") == "confirm"
+            and section.get("confirmation", {}).get("confirm_outcome_confirm_comment") not in [None, ""]
+        )
+
     def get_sections_by_objective_id(self, objective_id: str):
         """
         Retrieves and returns a list of assessment sections based on the provided
@@ -343,7 +363,8 @@ class Assessment(ReferenceGeneratorMixin, models.Model):
                 if
                 # Only consider as complete if we have the confirm_outcome attribute in the confirmation
                 "confirmation" in completed_section[1]
-                and completed_section[1]["confirmation"].get("confirm_outcome", None) == "confirm"
+                and completed_section[1].get("confirmation", {}).get("confirm_outcome", None) == "confirm"
+                and not completed_section[1].get("confirmation", {}).get("draft", False)
             ]
             return set(all_outcomes) == set(completed_outcomes)
         return False
