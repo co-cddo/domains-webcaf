@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, PropertyMock, patch
 from django.contrib.auth.models import User
 from django.test import TestCase
 
+from webcaf.webcaf.frameworks import routers
 from webcaf.webcaf.management.commands.export_data import Command, extract_metadata
 from webcaf.webcaf.models import Assessment, Organisation, Review, System, Tip
 
@@ -58,6 +59,55 @@ class TestExportDataCommand(TestCase):
             Key=f"assessments/2024-25/{self.assessment.reference}.json",
             Body=json.dumps({"transformed": "assessment"}),
         )
+
+    def test_export_assessments_progress_excludes_incomplete_draft_confirmations(self):
+        self.assessment.status = "draft"
+        self.assessment.assessments_data = {
+            "A1.a": {
+                "confirmation": {
+                    "confirm_outcome": "confirm",
+                    "confirm_outcome_confirm_comment": "Completed summary",
+                    "outcome_status": "N/A",
+                }
+            },
+            "A1.b": {
+                "confirmation": {
+                    "confirm_outcome": "confirm",
+                    "confirm_outcome_confirm_comment": "",
+                    "outcome_status": "N/A",
+                }
+            },
+            "B1.a": {
+                "confirmation": {
+                    "confirm_outcome": "confirm",
+                    "confirm_outcome_confirm_comment": None,
+                    "outcome_status": "N/A",
+                }
+            },
+            "C1.a": {
+                "confirmation": {
+                    "confirm_outcome_confirm_comment": "Comment without confirmation",
+                    "outcome_status": "N/A",
+                }
+            },
+        }
+        self.assessment.save()
+        s3 = MagicMock()
+
+        self.command.export_assessments("test-bucket", s3, {}, {})
+
+        uploaded = json.loads(s3.put_object.call_args.kwargs["Body"])
+        outcomes = [
+            outcome
+            for section in routers["caf32"].get_sections()
+            for principle in section["principles"].values()
+            for outcome in principle["outcomes"]
+        ]
+        # Only one outcome (A1.a) has a non-empty confirm_outcome_confirm_comment
+        # as well as the confirm_outcome = "confirm" flag out of all the 39 outcomes
+        # in the CAF 3.2 spec.
+        expected_percentage = int(1 * 100 / len(outcomes))
+        self.assertEqual(expected_percentage, uploaded["metadata"]["progress"])
 
     @patch("webcaf.webcaf.management.commands.export_data.extract_metadata", return_value={"meta": "review"})
     @patch(
@@ -189,8 +239,10 @@ class TestExportReviews(TestCase):
             assessment_period="2024/25",
             review_type="independent",
             assessments_data={
-                # Status values must use lowercase 'a' to match status_to_key() expectations
-                # e.g. "Partially achieved" not "Partially Achieved" (from YAML &partially_achieved anchor)
+                # Status values must use lowercase 'a' to match status_to_key()
+                # expectations
+                # e.g. "Partially achieved" not "Partially Achieved" (from YAML
+                # &partially_achieved anchor)
                 "A1.a": {"confirmation": {"outcome_status": "Achieved"}},
                 "B1.a": {"confirmation": {"outcome_status": "Partially achieved"}},
                 "C1.a": {"confirmation": {"outcome_status": "Not achieved"}},
@@ -265,10 +317,13 @@ class TestExportReviews(TestCase):
         actual = json.loads(call_kwargs["Body"])
 
         # caf32 baseline min_profile_requirement per outcome:
-        #   A1.a → Achieved   B1.a → Partially achieved   C1.a → Partially achieved   D1.a → Achieved
+        #   A1.a → Achieved   B1.a → Partially achieved   C1.a → Partially achieved
+        #   D1.a → Achieved
         #
-        # outcome_profile_met / outcome_min_profile_requirement come from profile_met_callback which
-        # calls IndicatorStatusChecker.indicator_min_profile_requirement_met(return_min_required_status=True).
+        # outcome_profile_met / outcome_min_profile_requirement come from
+        # profile_met_callback which
+        # calls IndicatorStatusChecker.indicator_min_profile_requirement_met(
+        # return_min_required_status=True).
         #
         expected = json.loads(
             json.dumps(
@@ -420,9 +475,12 @@ class TestExportReviewsIntegration(TestCase):
                         "achieved_A1.a.6_comment": "",
                         "achieved_A1.a.7_comment": "",
                         "achieved_A1.a.8_comment": (
-                            "Lorem Ipsum is simply dummy text of the printing and typesetting industry. "
-                            "Lorem Ipsum has been the industry's standard dummy text ever since the 1500s, "
-                            "when an unknown printer took a galley of type and scrambled it to make a "
+                            "Lorem Ipsum is simply dummy text of the printing and "
+                            "typesetting industry. "
+                            "Lorem Ipsum has been the industry's standard dummy text "
+                            "ever since the 1500s, "
+                            "when an unknown printer took a galley of type and "
+                            "scrambled it to make a "
                             "type specimen book."
                         ),
                     },
@@ -433,7 +491,8 @@ class TestExportReviewsIntegration(TestCase):
                             "You have received this status because you have selected all achieved IGP statements."
                         ),
                         "confirm_outcome_confirm_comment": (
-                            "It is a long established fact that a reader will be distracted by the readable "
+                            "It is a long established fact that a reader will be "
+                            "distracted by the readable "
                             "content of a page when looking at its layout."
                         ),
                     },
@@ -705,7 +764,8 @@ class TestExportSystemsIntegration(TestCase):
       - S3 key format for organisations: organisations/{reference}.json
       - S3 key format for systems: systems/{reference}.json
       - Organisation body: name, type display, id, null parent fields
-      - Child organisation body: parent_organisation_id and parent_organisation_name populated
+      - Child organisation body: parent_organisation_id and parent_organisation_name
+      populated
       - System body: name, type display, multi-select fields correctly split into lists,
                      organisation_id, system_id, last_assessed
       - Total call count: one upload per organisation + one per system
@@ -809,7 +869,8 @@ class TestExportSystemsIntegration(TestCase):
         Verify that multi-select fields are handled correctly:
         - hosting_type and system_owner should only export the first value.
         - corporate_services should export the full list.
-        - Empty values should result in None for single-value fields and empty list for multi-value.
+        - Empty values should result in None for single-value fields and empty list for
+        multi-value.
         """
         # System with multiple values
         system_multi = System.objects.create(
@@ -926,11 +987,15 @@ class TestExportTips(TestExportReviewsIntegration):
         """
         Tests the export of tip data to an S3 bucket.
 
-        This method verifies that the `export_tips` function of the `Command` class correctly
-        formats and uploads tip-related data to an S3 bucket. The test ensures that the data
-        uploaded matches the expected output by asserting equality between critical data fields.
+        This method verifies that the `export_tips` function of the `Command` class
+        correctly
+        formats and uploads tip-related data to an S3 bucket. The test ensures that the
+        data
+        uploaded matches the expected output by asserting equality between critical
+        data fields.
 
-        :raises AssertionError: If any of the assertions for equality between the S3 data body and
+        :raises AssertionError: If any of the assertions for equality between the S3
+        data body and
             the expected values fail during the test execution.
         """
         user = User.objects.create_user(username="tip-export-user")

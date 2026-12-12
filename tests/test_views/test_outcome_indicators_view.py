@@ -93,6 +93,75 @@ class OutcomeIndicatorsViewTests(BaseViewTest):
         self.assessment.refresh_from_db()
         self.assertEqual(form_data, self.assessment.assessments_data["A1.a"]["indicators"])
 
+    def test_save_only_with_empty_indicators_redirects_back_and_shows_draft_saved(self):
+        response = self.client.post(
+            self.url,
+            data={"save_action": "save-only", "achieved_A1.a.5_comment": "Draft response"},
+            follow=True,
+        )
+
+        self.assertEqual(response.redirect_chain, [(self.url, 302)])
+        self.assertContains(response, "Draft saved")
+        self.assessment.refresh_from_db()
+        self.assertEqual(
+            self.assessment.assessments_data["A1.a"]["indicators"]["achieved_A1.a.5_comment"],
+            "Draft response",
+        )
+
+    def test_can_save_multiple_drafts_then_continue_with_valid_indicators(self):
+        first_draft = self.client.post(
+            self.url,
+            data={"save_action": "save-only", "achieved_A1.a.5_comment": "First draft"},
+        )
+        self.assertEqual(first_draft.status_code, 302)
+        self.assertEqual(first_draft["Location"], self.url)
+        self.assessment.refresh_from_db()
+        self.assertEqual(
+            self.assessment.assessments_data["A1.a"]["indicators"]["achieved_A1.a.5_comment"],
+            "First draft",
+        )
+
+        second_draft = self.client.post(
+            self.url,
+            data={"save_action": "save-only", "achieved_A1.a.5_comment": "Second draft"},
+        )
+        self.assertEqual(second_draft.status_code, 302)
+        self.assertEqual(second_draft["Location"], self.url)
+        self.assessment.refresh_from_db()
+        self.assertEqual(
+            self.assessment.assessments_data["A1.a"]["indicators"]["achieved_A1.a.5_comment"],
+            "Second draft",
+        )
+
+        form_data = {
+            "achieved_A1.a.5": True,
+            "achieved_A1.a.6": True,
+            "achieved_A1.a.7": True,
+            "achieved_A1.a.8": True,
+            "not-achieved_A1.a.1": False,
+            "not-achieved_A1.a.2": False,
+            "not-achieved_A1.a.3": False,
+            "not-achieved_A1.a.4": False,
+            "achieved_A1.a.5_comment": "Final response",
+            "achieved_A1.a.6_comment": "",
+            "achieved_A1.a.7_comment": "",
+            "achieved_A1.a.8_comment": "",
+        }
+        response = self.client.post(self.url, data=form_data)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], self.confirmation_url)
+        self.assessment.refresh_from_db()
+        self.assertEqual(self.assessment.assessments_data["A1.a"]["indicators"], form_data)
+
+    def test_empty_indicators_without_save_only_shows_selection_error(self):
+        response = self.client.post(self.url, data={})
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Select at least one statement")
+        self.assessment.refresh_from_db()
+        self.assertEqual(self.assessment.assessments_data, {})
+
     def test_cyber_advisor_does_not_save_indicator_data(self):
         cyber_advisor_profile = UserProfile.objects.get(role="cyber_advisor", organisation__name="Big organisation")
         self.client.force_login(cyber_advisor_profile.user)
@@ -170,6 +239,72 @@ class OutcomeIndicatorsViewTests(BaseViewTest):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Not achieved")
         self.assertRegex(response.content.decode(), r"Provide a contributing outcome summary")
+
+    def test_save_only_confirmation_saves_incomplete_data_but_enforces_word_limit(self):
+        self.assessment.assessments_data = {
+            "A1.a": {
+                "indicators": {
+                    "achieved_A1.a.5": False,
+                    "not-achieved_A1.a.1": True,
+                    "not-achieved_A1.a.2": True,
+                    "achieved_A1.a.5_comment": "",
+                }
+            }
+        }
+        self.assessment.save()
+
+        draft_data = {"save_action": "save-only", "confirm_outcome_confirm_comment": ""}
+        response = self.client.post(self.confirmation_url, data=draft_data)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], self.confirmation_url)
+        self.assessment.refresh_from_db()
+        saved_confirmation = self.assessment.assessments_data["A1.a"]["confirmation"]
+        self.assertEqual(saved_confirmation["confirm_outcome"], "")
+        self.assertEqual(saved_confirmation["confirm_outcome_confirm_comment"], "")
+
+        over_limit_data = {
+            "save_action": "save-only",
+            "confirm_outcome_confirm_comment": "word " * 1501,
+        }
+        response = self.client.post(self.confirmation_url, data=over_limit_data)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("confirm_outcome_confirm_comment", response.context["form"].errors)
+        self.assessment.refresh_from_db()
+        self.assertEqual(
+            self.assessment.assessments_data["A1.a"]["confirmation"]["confirm_outcome_confirm_comment"],
+            "",
+        )
+
+    def test_save_and_continue_with_valid_confirmation_saves_and_redirects(self):
+        self.assessment.assessments_data = {
+            "A1.a": {
+                "indicators": {
+                    "achieved_A1.a.5": False,
+                    "not-achieved_A1.a.1": True,
+                    "not-achieved_A1.a.2": True,
+                    "achieved_A1.a.5_comment": "",
+                }
+            }
+        }
+        self.assessment.save()
+        form_data = {
+            "confirm_outcome": "confirm",
+            "confirm_outcome_confirm_comment": "This is my valid summary",
+        }
+
+        response = self.client.post(self.confirmation_url, data=form_data)
+
+        self.assertEqual(response.status_code, 302)
+        self.assertRegex(response["Location"], "/caf32/a-managing-security-risk/")
+        self.assessment.refresh_from_db()
+        saved_confirmation = self.assessment.assessments_data["A1.a"]["confirmation"]
+        self.assertEqual(saved_confirmation["confirm_outcome"], "confirm")
+        self.assertEqual(
+            saved_confirmation["confirm_outcome_confirm_comment"],
+            "This is my valid summary",
+        )
 
     def test_post_confirmation_with_summary(self):
         """

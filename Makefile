@@ -23,3 +23,7 @@ behave:
 up_dex:
 	#	Bring up dex container for working with local development
 	docker compose -f docker-compose.yml up -d oauth
+
+up_db:
+	# Bring up postgres container for working with local development
+	docker compose -f docker-compose.yml up -d postgres

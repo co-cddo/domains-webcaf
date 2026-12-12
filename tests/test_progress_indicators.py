@@ -205,9 +205,26 @@ class TestProgressIndicators(TestCase):
             status="draft",
             system=System(name="test_db"),
             assessments_data={
-                "A1.a": {"confirmation": {"outcome_status": "Achieved", "confirm_outcome": "confirm"}},
-                "B1.a": {"confirmation": {"outcome_status": "Achieved", "confirm_outcome": "confirm"}},
-                "C1.a": {"confirmation": {"outcome_status": "Achieved"}},
+                "A1.a": {
+                    "confirmation": {
+                        "outcome_status": "Achieved",
+                        "confirm_outcome": "confirm",
+                        "confirm_outcome_confirm_comment": "test comment",
+                    }
+                },
+                "B1.a": {
+                    "confirmation": {
+                        "outcome_status": "Achieved",
+                        "confirm_outcome": "confirm",
+                        "confirm_outcome_confirm_comment": "test comment",
+                    }
+                },
+                "C1.a": {
+                    "confirmation": {
+                        "outcome_status": "Achieved",
+                        "confirm_outcome": "confirm",
+                    }
+                },
             },
         )
         test_progress_indicators = generate_assessment_progress_indicators(

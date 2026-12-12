@@ -24,7 +24,8 @@ class OutcomeStatusRenderingTests(BaseViewTest):
             },
         )
 
-        # Create an assessment with status "submitted" so it's picked up by BaseReviewMixin
+        # Create an assessment with status "submitted" so it's picked up by
+        # BaseReviewMixin
         cls.assessment = Assessment.objects.create(
             system=cls.test_system,
             status="submitted",
@@ -81,5 +82,211 @@ class OutcomeStatusRenderingTests(BaseViewTest):
         response = self.client.get(self.url)
 
         self.assertEqual(response.status_code, 200)
-        # Check for line 76: <strong class="govuk-tag govuk-tag--red">{{ profile_met.0 }}</strong>
+        # Check for line 76: <strong class="govuk-tag govuk-tag--red">{{ profile_met.0
+        # }}</strong>
         self.assertContains(response, '<strong class="govuk-tag govuk-tag--red">Not met</strong>', html=True)
+
+    def test_save_only_submission_redirects_to_same_page_with_success_banner(self):
+        response = self.client.post(
+            self.url,
+            {"save_action": "save-only", "review_comment": "Draft response"},
+            follow=True,
+        )
+
+        self.assertRedirects(response, self.url)
+        self.assertContains(response, "Draft saved")
+        self.assertContains(response, 'class="govuk-notification-banner govuk-notification-banner--success"')
+
+        self.review.refresh_from_db()
+        self.assertEqual(self.review.get_outcome_review("A", "A1.a")["review_comment"], "Draft response")
+
+    def test_save_only_saves_decision_when_all_indicators_and_review_comment_are_complete(self):
+        response = self._post_save_only_with_indicators(
+            {
+                # Indicator needing a comment
+                "achieved_A1.a.1": "yes",
+                "achieved_A1.a.1_comment": "Alternative control",
+                "achieved_A1.a.2": "no",
+                "achieved_A1.a.2_comment": "",
+                "review_decision": "achieved",
+                "review_comment": "The evidence supports this decision.",
+            },
+            required_comments={"A1.a.1": "Explain alternative controls"},
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], self.url)
+        self.review.refresh_from_db()
+        saved_review = self.review.get_outcome_review("A", "A1.a")
+        self.assertEqual(saved_review["review_decision"], "achieved")
+        self.assertEqual(saved_review["achieved_A1.a.1"], "yes")
+        self.assertEqual(saved_review["achieved_A1.a.2"], "no")
+        self.assertEqual(saved_review["review_comment"], "The evidence supports this decision.")
+
+    def test_save_only_does_not_save_decision_when_an_indicator_is_missing(self):
+        response = self._post_save_only_with_indicators(
+            {
+                # Indicator needing a comment
+                "achieved_A1.a.1": "yes",
+                "achieved_A1.a.1_comment": "",
+                "review_decision": "achieved",
+                "review_comment": "The evidence supports this decision.",
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Please answer all indicators and add a review comment")
+        self.assertContains(response, "Achieved statement 2: Select yes or no")
+        self.review.refresh_from_db()
+        self.assertNotIn("review_decision", self.review.get_outcome_review("A", "A1.a"))
+
+    def test_save_only_does_not_save_decision_when_an_indicator_value_is_empty(self):
+        response = self._post_save_only_with_indicators(
+            {
+                "achieved_A1.a.1": "",
+                "achieved_A1.a.1_comment": "",
+                "achieved_A1.a.2": "no",
+                "achieved_A1.a.2_comment": "",
+                "review_decision": "achieved",
+                "review_comment": "The evidence supports this decision.",
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Achieved statement 1: Select yes or no")
+        self.review.refresh_from_db()
+        self.assertNotIn("review_decision", self.review.get_outcome_review("A", "A1.a"))
+
+    def test_save_only_does_not_save_decision_when_required_indicator_comment_is_missing(self):
+        response = self._post_save_only_with_indicators(
+            {
+                "achieved_A1.a.1": "yes",
+                "achieved_A1.a.1_comment": "",
+                "achieved_A1.a.2": "no",
+                "achieved_A1.a.2_comment": "",
+                "review_decision": "achieved",
+                "review_comment": "The evidence supports this decision.",
+            },
+            required_comments={1: "Explain alternative controls"},
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Please answer all indicators and add a review comment")
+        self.assertContains(response, "Achieved statement 1: Add comments on alternative controls or exemptions")
+        self.review.refresh_from_db()
+        self.assertNotIn("review_decision", self.review.get_outcome_review("A", "A1.a"))
+
+    def test_save_only_does_not_save_decision_when_review_comment_is_missing(self):
+        response = self._post_save_only_with_indicators(
+            {
+                "achieved_A1.a.1": "yes",
+                "achieved_A1.a.1_comment": "",
+                "achieved_A1.a.2": "no",
+                "achieved_A1.a.2_comment": "",
+                "review_decision": "achieved",
+                "review_comment": "",
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Please answer all indicators and add a review comment")
+        self.assertContains(response, "Add comments to support your review")
+        self.review.refresh_from_db()
+        self.assertNotIn("review_decision", self.review.get_outcome_review("A", "A1.a"))
+
+    def test_save_only_allows_incomplete_indicators_when_no_decision_is_submitted(self):
+        response = self._post_save_only_with_indicators(
+            {
+                "achieved_A1.a.1": "yes",
+                "review_comment": "Draft response",
+            }
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], self.url)
+        self.review.refresh_from_db()
+        saved_review = self.review.get_outcome_review("A", "A1.a")
+        # Decision should not be saved because not all indicators are complete,
+        # but the comment should be saved
+        self.assertEqual(saved_review.get("review_decision"), "")
+        self.assertEqual(saved_review["review_comment"], "Draft response")
+
+    def test_save_only_treats_an_empty_decision_as_no_decision(self):
+        response = self._post_save_only_with_indicators(
+            {
+                "achieved_A1.a.1": "yes",
+                "review_decision": "",
+                "review_comment": "Draft response",
+            }
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], self.url)
+        self.review.refresh_from_db()
+        saved_review = self.review.get_outcome_review("A", "A1.a")
+        self.assertEqual(saved_review.get("review_decision"), "")
+        self.assertEqual(saved_review["review_comment"], "Draft response")
+
+    def test_save_only_without_decision_still_validates_indicator_choices(self):
+        response = self._post_save_only_with_indicators(
+            {
+                "achieved_A1.a.1": "invalid",
+                "review_decision": "",
+                "review_comment": "Draft response",
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("achieved_A1.a.1", response.context["form"].errors)
+
+    def test_save_only_without_decision_still_validates_review_comment_word_limit(self):
+        response = self._post_save_only_with_indicators(
+            {
+                "review_decision": "",
+                "review_comment": "word " * 1501,
+            }
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("review_comment", response.context["form"].errors)
+
+    def test_save_as_draft_button_is_disabled_for_read_only_user(self):
+        client, _ = self._login_with_role("organisation_lead", self.test_organisation)
+
+        response = client.get(self.url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertRegex(
+            response.content.decode(),
+            r'(?s)<button[^>]*name="save_action" value="save-only"['
+            r'^>]*disabled="disabled"'
+            r'[^>]*aria-disabled="true"[^>]*>\s*Save as draft\s*</button>',
+        )
+
+    def _post_save_only_with_indicators(self, payload, required_comments=None):
+        """
+        Helper method to post data to the review outcome view with a "save-only" action.
+        :param payload:
+        :param required_comments:
+        :return:
+        """
+        required_comments = required_comments or {}
+        outcome = {
+            "code": "A1.a",
+            "title": "Test outcome",
+            "indicators": {
+                "achieved": {
+                    "A1.a.1": {"description": "First indicator"},
+                    "A1.a.2": {"description": "Second indicator"},
+                },
+            },
+        }
+        statements = {
+            "indicators": {f"achieved_A1.a.{index}_comment": comment for index, comment in required_comments.items()}
+            | {f"achieved_A1.a.{index}": True for index, comment in required_comments.items()},
+        }
+        with (
+            patch.object(Assessment, "get_caf_outcome_by_id", return_value=outcome),
+            patch.object(Assessment, "get_section_by_outcome_id", return_value=statements),
+        ):
+            return self.client.post(self.url, {"save_action": "save-only", **payload})

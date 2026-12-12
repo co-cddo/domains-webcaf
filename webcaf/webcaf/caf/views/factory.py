@@ -4,6 +4,7 @@ from collections import defaultdict
 from typing import Any, Optional, Sequence, Tuple, Type
 
 from django import forms
+from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -68,9 +69,11 @@ class ObjectiveView(FormViewWithBreadcrumbs):
 class BaseIndicatorsFormView(FormViewWithBreadcrumbs):
     """
     BaseIndicatorsFormView class inherits from FormView and provides functionality
-    to manage form data for specific class-related assessments with proper handling of initial
+    to manage form data for specific class-related assessments with proper handling of
+    initial
     data, context, and form validation. It integrates assessment data retrieval and saving
-    mechanisms, provides the base functionality for saving form data under the correct context.
+    mechanisms, provides the base functionality for saving form data under the correct
+    context.
 
     :ivar class_id: Identifier of the class related to the assessment.
     :type class_id: str
@@ -89,9 +92,11 @@ class BaseIndicatorsFormView(FormViewWithBreadcrumbs):
         Get the initial data for the form.
 
         This method retrieves the initial data for the form by combining the base initial
-        data from the parent class with specific assessment data, if available. It utilizes
+        data from the parent class with specific assessment data, if available. It
+        utilizes
         the `SessionUtil.get_current_assessment` method to retrieve the current assessment
-        related to the request. If valid assessment data linked to the provided `unique_queue_id`
+        related to the request. If valid assessment data linked to the provided
+        `unique_queue_id`
         is found, it updates the initial form data accordingly.
 
         :param self: Instance of the class calling the method.
@@ -161,7 +166,8 @@ class BaseIndicatorsFormView(FormViewWithBreadcrumbs):
                 self.stage == "indicators"
                 and assessment.assessments_data[self.class_id][self.stage] != form.cleaned_data
             ):
-                # If we are changing the indicators, then we have to reset the confirmation data
+                # If we are changing the indicators, then we have to reset the
+                # confirmation data
                 if "confirmation" in assessment.assessments_data[self.class_id]:
                     current_outcome_status = assessment.assessments_data[self.class_id]["confirmation"].get(
                         "outcome_status", ""
@@ -176,16 +182,24 @@ class BaseIndicatorsFormView(FormViewWithBreadcrumbs):
                         ]
                     }
                     self.logger.info(
-                        f"Updated assessment data for class {self.class_id} as the answers have changed status is {current_outcome_status}."
+                        f"Updated assessment data for class {self.class_id} as the "
+                        f"answers have changed status is {current_outcome_status}."
                     )
             assessment.assessments_data[self.class_id][self.stage] = form.cleaned_data
             assessment.last_updated_by = current_user_profile.user
             assessment.save()
             self.logger.info(
                 mask_email(
-                    f"Updating section {self.class_id} -> [{self.stage}] saved by user {current_user_profile.user.username}[{current_user_profile.role}] of {current_user_profile.organisation.name}"
+                    f"Updating section {self.class_id} -> [{self.stage}] saved by user "
+                    f"{current_user_profile.user.username}[{current_user_profile.role}] "
+                    f"of {current_user_profile.organisation.name}"
                 )
             )
+
+            # This is a dynamically added method to the form
+            if form.is_save_only():
+                messages.success(self.request, "Draft saved")
+                return redirect(self.request.path)
         else:
             return HttpResponseNotFound("Requested assessment could not be found.")
 
@@ -200,10 +214,12 @@ class BaseIndicatorsFormView(FormViewWithBreadcrumbs):
 
         :param form: The current form object.
         :param other_field_names: List of field names to be used as references.
-        :return: A string with the duplicate field suffix, marked as safe for HTML rendering.
+        :return: A string with the duplicate field suffix, marked as safe for HTML
+        rendering.
         """
         return mark_safe(
-            f"""identical to {" and ".join(f"{'-'.join([part.lower() for part in CafFormUtil.get_category_name(field).split()])} statement {CafFormUtil.human_index(form, field)}" for field in other_field_names)}"""
+            f"""identical to
+{" and ".join(f"{'-'.join([part.lower() for part in CafFormUtil.get_category_name(field).split()])} statement {CafFormUtil.human_index(form, field)}" for field in other_field_names)}"""
         )
 
 
@@ -253,7 +269,8 @@ class OutcomeIndicatorsView(BaseIndicatorsFormView):
         `extra_context`. The additional entry provides specific details related to
         the context being processed.
 
-        :raise KeyError: If ``outcome`` key is missing from the ``extra_context`` dictionary
+        :raise KeyError: If ``outcome`` key is missing from the ``extra_context``
+        dictionary
         :raise TypeError: If the ``extra_context`` is not subscriptable or unexpected
         :type context data
         :return: List of breadcrumb entries with appended objective details.
@@ -277,8 +294,10 @@ class OutcomeIndicatorsView(BaseIndicatorsFormView):
                 friendly_errors.add(
                     ValidationError(
                         {
-                            error_field: f"{CafFormUtil.get_category_name(error_field)} question "
-                            f"{CafFormUtil.human_index(form, error_field)} {errors[0]}"
+                            error_field: f"{CafFormUtil.get_category_name(error_field)} "
+                            f"question "
+                            f"{CafFormUtil.human_index(form, error_field)}"
+                            f" {errors[0]}"
                         }
                     )
                 )
@@ -288,7 +307,8 @@ class OutcomeIndicatorsView(BaseIndicatorsFormView):
                     ValidationError(
                         {
                             error_field: f"{error_message}"
-                            f"{CafFormUtil.get_category_name(error_field)} question "
+                            f"{CafFormUtil.get_category_name(error_field)} "
+                            f"question "
                             f"{CafFormUtil.human_index(form, error_field)}"
                         }
                     )
@@ -325,7 +345,7 @@ class OutcomeIndicatorsView(BaseIndicatorsFormView):
                     return True
             return False
 
-        if not if_any_selected():
+        if not if_any_selected() and not form.is_save_only():
             form.add_error(None, ValidationError("Select at least one statement"))
             return super().form_invalid(form)
         return super().form_valid(form)
@@ -352,7 +372,7 @@ class OutcomeConfirmationView(BaseIndicatorsFormView):
         data["form"].fields["confirm_outcome"].choices = [
             choice
             for choice in data["form"].fields["confirm_outcome"].choices
-            if choice[1].lower() != f"Change to {data['outcome_status']['outcome_status']}".lower()
+            if choice[1].lower() != (f"Change to {data['outcome_status']['outcome_status']}").lower()
         ]
         data["progress"] = True
         data["assessment"] = assessment
@@ -361,23 +381,28 @@ class OutcomeConfirmationView(BaseIndicatorsFormView):
     @assessment_required
     def form_valid(self, form):
         cleaned_data = form.cleaned_data
-        outcome = cleaned_data["confirm_outcome"]
+        outcome = cleaned_data.get("confirm_outcome", "")
         assessment = SessionUtil.get_current_assessment(self.request)
 
-        if not outcome.startswith("back_to_achieved"):
-            #     Validate if the user has provided justification text for changing the outcome
-            #     Find out what it was changed to
-            comment_for_the_change = cleaned_data.get(f"confirm_outcome_{outcome}_comment")
-            if not comment_for_the_change:
-                form.initial.update(form.cleaned_data)
-                form.add_error(
-                    f"confirm_outcome_{outcome}_comment", ValidationError("Provide a contributing outcome summary")
-                )
-            # We directly call super as we don't want to call form_invalid here.'This is because
-            # form_invalid will us purly to capture non selected questions and we cannot have
-            # optional logic to handle this.
-        else:
-            return redirect(reverse_lazy(f"{assessment.framework}_indicators_{self.class_id}"))
+        # Save only path
+        if not form.is_save_only():
+            # When user clicks save and continue.
+            if not outcome.startswith("back_to_achieved"):
+                #     Validate if the user has provided justification text for changing
+                #     the outcome find out what it was changed to
+                comment_for_the_change = cleaned_data.get(f"confirm_outcome_{outcome}_comment")
+                if not comment_for_the_change:
+                    form.initial.update(form.cleaned_data)
+                    form.add_error(
+                        f"confirm_outcome_{outcome}_comment", ValidationError("Provide a contributing outcome summary")
+                    )
+                # We directly call super as we don't want to call form_invalid here.'This
+                # is because
+                # form_invalid will us purly to capture non selected questions and we
+                # cannot have
+                # optional logic to handle this.
+            else:
+                return redirect(reverse_lazy(f"{assessment.framework}_indicators_{self.class_id}"))
 
         if form.errors:
             return super().form_invalid(form)

@@ -30,6 +30,29 @@ def get_outcome_status(objective_code, outcome_code, review) -> str | None:
     return review.get_outcome_review(objective_code, outcome_code).get("review_decision", None)
 
 
+@register.simple_tag()
+def is_partially_reviewed(objective_code: str, outcome_code: str, review: Review) -> bool:
+    """
+    Check if a specific outcome within an objective has been partially reviewed.
+    Check the review data for the given objective and outcome codes to determine
+     if there is any partially reviewed data.
+    :param objective_code: The code representing the objective to check.
+    :type objective_code: str
+    :param outcome_code: The code representing the outcome to check.
+    :type outcome_code: str
+    :param review: The review object containing the assessment data.
+    :type review: Review
+    :return: True if the outcome is partially reviewed, False otherwise.
+    :rtype: bool
+    """
+    review_outcome = review.get_outcome_review(objective_code, outcome_code)
+    if not review_outcome:
+        return False
+    # Check if any of the review outcome values are not None or empty, excluding the
+    # "review_decision" key
+    return any(1 for k, v in review_outcome.items() if v not in [None, ""] and k != "review_decision")
+
+
 @register.filter()
 def get_recommendation_count(parent_form: BaseFormSet) -> int:
     return sum(1 for form in parent_form.forms if not form.cleaned_data.get("DELETE"))
@@ -49,7 +72,8 @@ def get_user_role(user: User, organisation: Organisation, role_to_check: str) ->
     organisation. If a profile matches the organisation, it fetches the display
     name of the role assigned to that user within the organisation.
 
-    If the current user does not have a profile in the specified organisation, it returns "-".
+    If the current user does not have a profile in the specified organisation,
+    it returns "-".
 
     :param user: The user whose role is to be retrieved.
     :type user: User
@@ -186,7 +210,8 @@ ReviewStatusInfo = NamedTuple("ReviewStatusInfo", [("status", str), ("review_dec
 @register.simple_tag()
 def get_review_outcome_statuses(review: Review, objective_code: str, outcome_code: str) -> ReviewStatusInfo:
     """
-    Retrieve the status and review decision for a specific outcome within a given objective of a review.
+    Retrieve the status and review decision for a specific outcome within a given
+    objective of a review.
 
     :param review: The review instance containing the assessment data.
     :type review: Review
@@ -194,7 +219,8 @@ def get_review_outcome_statuses(review: Review, objective_code: str, outcome_cod
     :type objective_code: str
     :param outcome_code: The code identifying the outcome within the objective.
     :type outcome_code: str
-    :return: A named tuple containing the status and review decision for the specified outcome.
+    :return: A named tuple containing the status and review decision for the specified
+    outcome.
     :rtype: ReviewStatusInfo
     """
     return ReviewStatusInfo(
@@ -338,7 +364,8 @@ def get_indicator_comments(object_version: Review, objective_code: str, indicato
 @register.simple_tag()
 def get_principle(review: Review, objective_code: str, principle_code: str) -> dict:
     """
-    Retrieves data associated with a specific principle and objective code from the review object.
+    Retrieves data associated with a specific principle and objective code from the
+    review object.
 
     :param review: Review instance containing the assessment data.
     :type review: Review
@@ -346,7 +373,8 @@ def get_principle(review: Review, objective_code: str, principle_code: str) -> d
     :type objective_code: str
     :param principle_code: Code representing the principle to retrieve data for.
     :type principle_code: str
-    :return: Dictionary containing the data associated with the given principle and objective code.
+    :return: Dictionary containing the data associated with the given principle and
+    objective code.
     :rtype: dict
     """
     return review.review_data["assessor_response_data"][objective_code][principle_code]
@@ -355,17 +383,20 @@ def get_principle(review: Review, objective_code: str, principle_code: str) -> d
 @register.simple_tag()
 def recommendations_required(review: Review, objective_code: str, principle_code: str, outcome_code: str) -> bool:
     """
-    Determine whether recommendations are required based on the review type and outcome status.
+    Determine whether recommendations are required based on the review type and outcome
+    status.
 
     This function evaluates the necessity for recommendations depending on whether
     the review is a peer review or an independent review. It checks the outcome status
-    and utilizes utility methods to assess if the requirements for the review have been met.
+    and utilizes utility methods to assess if the requirements for the review have been
+    met.
 
     :param review: The review object containing all assessment-related data.
     :type review: Review
     :param objective_code: The unique code representing the objective of the review.
     :type objective_code: str
-    :param principle_code: The unique code representing the principle associated with the review.
+    :param principle_code: The unique code representing the principle associated with
+    the review.
     :type principle_code: str
     :param outcome_code: The unique code for the outcome status of the review.
     :type outcome_code: str

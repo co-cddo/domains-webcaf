@@ -18,6 +18,7 @@
     <div class="govuk-grid-row">
         <div class="govuk-grid-column-two-thirds">
             {% include "partials/error_message.html" with hide_label=True %}
+            {% include "partials/success_message.html"%}
             <div class="govuk-inset-text status-stack">
                 {% indicator_min_profile_requirement_met assessment outcome.code|slice:2 outcome.code outcome_status.outcome_status True as profile_met %}
                 <div class="status-stack__item">
@@ -155,9 +156,15 @@
                 </div>
                 <div class="govuk-button-group">
                     {% current_user_can_edit_assessments current_profile as can_edit_assessments %}
-                    <button type="submit" class="govuk-button" data-module="govuk-button" data-govuk-button-init=""
+                    <button type="submit" class="govuk-button" data-module="govuk-button"
+                            name="save_action" value="save-and-validate"
                             {% if not can_edit_assessments %}disabled{% endif %}>
                         Save and continue
+                    </button>
+                    <button type="submit" class="govuk-button govuk-button--secondary" data-module="govuk-button"
+                            name="save_action" value="save-only"
+                            {% if not can_edit_assessments %}disabled{% endif %}>
+                        Save as draft
                     </button>
                 </div>
             </form>
