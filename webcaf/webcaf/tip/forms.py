@@ -274,7 +274,9 @@ class RecommendationActionForm(forms.ModelForm):
             # Only populate the action_not_planned_reason if we have chosen action_not_planned
             # otherwise store all available information from the screen
             return {"action_not_planned_reason": self.cleaned_data.get("action_not_planned_reason")}
-        return {field: self.cleaned_data.get(field) for field in self.PLANNED_ACTION_DETAIL_FIELDS}
+        details = {field: self.cleaned_data.get(field) for field in self.PLANNED_ACTION_DETAIL_FIELDS}
+        raw_target_date = self._extract_raw_target_date(details)
+        return {**details, **self._parse_target_date_parts(raw_target_date)}
 
     def clean(self) -> dict[str, Any] | None:
         """
@@ -289,9 +291,6 @@ class RecommendationActionForm(forms.ModelForm):
         """
         cleaned_data = super().clean()
         if cleaned_data:
-            raw_target_date = {field: str(cleaned_data.get(field) or "").strip() for field in self.TARGET_DATE_FIELDS}
-            cleaned_data.update(self._parse_target_date_parts(raw_target_date))
-
             # Skip detailed validation if the hidden fields are missing or the submit action is
             # SAVE_AND_NEXT_RECOMMENDATION or SAVE_AND_BACK_TO_SUMMARY
             if "recommendation_category" not in cleaned_data or cleaned_data.get("submit_action") in (
@@ -306,16 +305,17 @@ class RecommendationActionForm(forms.ModelForm):
                     # Only need a reason for priority recommendations
                     self._require(cleaned_data, "action_not_planned_reason", "Explain why you will not add an action")
             elif recommendation_actioned == "action_planned":
-                self._validate_action_planned(cleaned_data, raw_target_date)
+                self._validate_action_planned(cleaned_data)
 
         return cleaned_data
 
-    def _validate_action_planned(self, cleaned_data: dict[str, Any], raw_target_date: dict[str, str]) -> None:
+    def _validate_action_planned(self, cleaned_data: dict[str, Any]) -> None:
         for field, message in self.PLANNED_ACTION_REQUIRED_FIELDS.items():
             self._require(cleaned_data, field, message)
 
         is_target_date_provided = cleaned_data.get("target_date_provided")
         if is_target_date_provided == "yes":
+            raw_target_date = self._extract_raw_target_date(cleaned_data)
             self._validate_target_date(raw_target_date)
         elif is_target_date_provided == "no":
             # Only need a reason for priority recommendations
@@ -325,6 +325,9 @@ class RecommendationActionForm(forms.ModelForm):
                     "target_date_unavailable_reason",
                     "Explain why you cannot provide a target date",
                 )
+
+    def _extract_raw_target_date(self, data: dict[str, Any]) -> dict[str, str]:
+        return {field: str(data.get(field) or "").strip() for field in self.TARGET_DATE_FIELDS}
 
     @staticmethod
     def _parse_target_date_parts(raw_target_date: dict[str, str]) -> dict[str, int | None]:
