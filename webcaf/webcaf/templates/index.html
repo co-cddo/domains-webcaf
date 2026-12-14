@@ -4,79 +4,52 @@
 {% block content %}
     <div class="govuk-grid-row">
         <div class="govuk-grid-column-two-thirds">
-
-            <h1 class="govuk-heading-xl">Access WebCAF</h1>
-
+            <h1 class="govuk-heading-xl">Assess your cyber security and resilience with WebCAF</h1>
             <p class="govuk-body">GovAssure is a 5-stage cyber assurance process used to understand the level of cyber
                 resilience across government.</p>
-            <p class="govuk-body">WebCAF is a digital service that takes your system through the GovAssure process. This
-                service is based on version 4.0 of the <a class="govuk-link"
-                                                          href="https://www.ncsc.gov.uk/files/NCSC-Cyber-Assessment-Framework-4.0.pdf"
-                                                          rel="noreferrer noopener" target="_blank">National Cyber
-                    Security Centre's Cyber Assessment Framework (CAF) (opens in new tab)</a>.</p>
-
-            <h2 class="govuk-heading-s">What you can use this service for</h2>
+            <p class="govuk-body">WebCAF is a digital service used to complete parts of the GovAssure process. It is
+                based on version 4.0 of the National Cyber Security Centre’s (NCSC) <a class="govuk-link"
+                                                                                       href="https://www.ncsc.gov.uk/collection/cyber-assessment-framework"
+                                                                                       rel="noreferrer noopener"
+                                                                                       target="_blank">Cyber Assessment
+                    Framework (CAF) (opens in new tab)</a>.</p>
+            <h2 class="govuk-heading-m">What you can do in WebCAF</h2>
             <p class="govuk-body">You can use this service to:</p>
             <ul class="govuk-list govuk-list--bullet">
-                <li>complete a stage 3 self-assessment and view submitted self-assessments</li>
-                <li>view your stage 4 Peer Review or Independent Assurance Review Report (IARR)</li>
-                <li>complete a stage 5 Targeted Improvement Plan (TIP) and view submitted TIPs</li>
-                <li>view your system’s self-assessments from previous years</li>
-                <li>follow a <a class="govuk-link" href="{% url 'step-by-step-index' %}">step by step guide</a> that
-                    explains all 5 stages
-                </li>
+                <li>complete and submit stage 3 self-assessments</li>
+                <li>manage and view stage 4 Independent Assurance Reviews (IARs) or Peer Reviews</li>
+                <li>complete and submit stage 5 Targeted Improvement Plans (TIPs)</li>
+                <li>view self-assessments, reviews and TIPs from this year and previous years</li>
             </ul>
+            <h2 class="govuk-heading-m">If you are new to GovAssure</h2>
+            <p class="govuk-body">To understand all 5 stages of GovAssure and what your organisation needs to do, follow
+                the <a class="govuk-link" href="{% url 'step-by-step-index' %}">GovAssure step by step guide</a>.</p>
+            <p class="govuk-body">You can also read the <a class="govuk-link"
+                                                           href="https://www.security.gov.uk/policy-and-guidance/govassure/govassure-guidance/"
+                                                           rel="noreferrer noopener" target="_blank">GovAssure guidance
+                on security.gov.uk (opens in new tab)</a>.</p>
 
-            <h2 class="govuk-heading-s">Sign in to a stage</h2>
-            <p class="govuk-body">Authorised WebCAF users can sign directly into:</p>
+
+            <h2 class="govuk-heading-m">Access WebCAF</h2>
+            <p class="govuk-body">Select the stage you want to access:</p>
             <ul class="govuk-list">
-                <li><a class="govuk-link" href="{% url 'self-assessment' %}">Stage 3</a></li>
-                <li><a class="govuk-link" href="{% url 'have-an-iar' %}">Stage 4 (IARR)</a></li>
-                <li><a class="govuk-link" href="{% url 'have-a-peer-review' %}">Stage 4 (Peer review)</a></li>
-                <li><a class="govuk-link" href="{% url 'tip-index' %}">Stage 5</a></li>
+                <li><a class="govuk-link" href="{% url 'self-assessment' %}">Stage 3: Complete a self-assessment</a>
+                </li>
+                <li><a class="govuk-link" href="{% url 'have-an-iar' %}">Stage 4: Have an Independent Assurance
+                    Review</a></li>
+                <li><a class="govuk-link" href="{% url 'have-a-peer-review' %}">Stage 4: Have a Peer Review</a></li>
+                <li><a class="govuk-link" href="{% url 'tip-index' %}">Stage 5: Complete a TIP</a></li>
             </ul>
 
-            <h2 class="govuk-heading-s">Sign in as a reviewer</h2>
-            <p class="govuk-body">If you’re an independent assurance reviewer, use <a class="govuk-link"
-                                                                                      href="{% url 'have-an-iar' %}"
-                                                                                      rel="noreferrer noopener"
-                                                                                      target="_blank">Review a WebCAF
-                self-assessment (opens in new tab)</a>.</p>
-            <p class="govuk-body">If you’re a peer reviewer, use <a class="govuk-link"
-                                                                    href="{% url 'have-a-peer-review' %}"
-                                                                    rel="noreferrer noopener" target="_blank">Peer
-                Review a WebCAF self-assessment (opens in new tab)</a>.</p>
-
-            <h2 class="govuk-heading-s">Before you start</h2>
-            <p class="govuk-body">If you’re a new user, read our <a class="govuk-link"
-                                                                    href="{% url 'step-by-step-index' %}">step by
-                step guide</a>. It explains what you must prepare and do offline, and covers all stages of the GovAssure
-                process.</p>
-            <p class="govuk-body">You must also have:</p>
-            <ul class="govuk-list govuk-list--bullet">
-                <li>nominated a GovAssure lead in your organisation</li>
-                <li>created a secure repository for your evidence</li>
-            </ul>
-            <p class="govuk-body">Your GovAssure lead will start the self-assessment for you. After you have completed
-                it, they will submit it to us on your behalf.</p>
-
-            <h2 class="govuk-heading-s">Further guidance</h2>
-            <p class="govuk-body">Read the <a class="govuk-link"
-                                              href="https://www.security.gov.uk/policy-and-guidance/govassure/"
-                                              rel="noreferrer noopener" target="_blank">GovAssure guidance on
-                security.gov.uk (opens in new tab)</a>.</p>
-
-            <div class="govuk-inset-text">
-                <h2 class="govuk-heading-s">Session timeout warning</h2>
-                <p class="govuk-body">If you are inactive for more than 15 minutes, your session will automatically time
-                    out. This is to protect the security of your data.</p>
-                <p class="govuk-body">You will not get a timeout warning, so remember to save draft pages if you want to
-                    resume your work later.</p>
-                <p class="govuk-body govuk-!-margin-bottom-0">Unsaved draft pages will not be stored. Pages you have
-                    saved will be stored securely in WebCAF.</p>
-            </div>
-
-
+            <h2 class="govuk-heading-m">Review a self-assessment</h2>
+            <p class="govuk-body">If you are an independent assurance reviewer, <a class="govuk-link"
+                                                                                  href="{% url 'assessor-index' %}"
+                                                                                  >review a WebCAF
+                self-assessment</a>.</p>
+            <p class="govuk-body">If you are a peer reviewer, <a class="govuk-link"
+                                                                href="{% url 'peer-review-index' %}">peer
+                review a WebCAF self-assessment</a>.</p>
+            {% include 'index-pages/time-out-warning.html' with hide_inset=True %}
             <a href="{% url 'my-account' %}" role="button" draggable="false"
                class="govuk-button govuk-!-margin-top-2 govuk-!-margin-bottom-8 govuk-button--start"
                data-module="govuk-button" data-govuk-button-init="">

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Start page {{ block.super }}{% endblock %}
+{% block title %}Stage 3: Complete a WebCAF self-assessmen {{ block.super }}{% endblock %}
 {% block content %}
     <div class="govuk-grid-row">
         <div class="govuk-grid-column-two-thirds">
@@ -49,7 +49,6 @@
                     draggable="false"
                     class="govuk-button govuk-button--start"
                     data-module="govuk-button"
-                    data-govuk-button-init=""
             >
                 Sign in
                 <svg
@@ -66,15 +65,8 @@
             </a>
         </div>
         <div class="govuk-grid-column-one-third">
-            <div class="app-step-nav-related app-step-nav-related--singular">
-                <h2 class="app-step-nav-related__heading">
-                    <span class="app-step-nav-related__pretitle">Part of</span>
-                    <a class="govuk-link" href="{% url 'step-by-step-index' %}">Assess your cyber security and
-                        resilience with
-                        WebCAF: step by step</a>
-                </h2>
-            </div>
-            {% include 'index-pages/steps.html' with stage='stage-3-self-assessment' sidebar_enabled=True %}
+            {% include 'index-pages/partials/nav-header.html' %}
+            {% include 'index-pages/partials/steps.html' with stage='stage-3-self-assessment' sidebar_enabled=True %}
         </div>
     </div>
     <link rel="stylesheet" href="{% static 'step-by-step/step-by-step.css' %}"/>

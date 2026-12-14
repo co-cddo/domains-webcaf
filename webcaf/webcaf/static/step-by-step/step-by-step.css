@@ -18,11 +18,6 @@
     padding: 3px 3px 0px 0px;
 }
 
-.app-step-nav____title-text-focus {
-    margin-bottom: 13px;
-    display: inline-block;
-}
-
 .app-step-nav__title-text-focus {
     margin-bottom: 13px;
     display: inline-block;
@@ -99,7 +94,7 @@
     color: rgb(255, 221, 0);
 }
 
-.app-step-nav__button:focus .app-step-nav____title-text-focus, .app-step-nav__button:focus .app-step-nav__toggle-link-focus {
+.app-step-nav__button:focus .app-step-nav__title-text-focus, .app-step-nav__button:focus .app-step-nav__toggle-link-focus {
     outline: 3px solid transparent;
     color: rgb(11, 12, 12);
     background-color: rgb(255, 221, 0);
@@ -598,22 +593,6 @@
     display: none;
 }
 
-.app-step-nav__paragraph {
-    padding-bottom: 15px;
-    margin: 0px;
-    font-size: inherit;
-}
-
-.app-step-nav__paragraph + .app-step-nav__list {
-    margin-top: -5px;
-}
-
-@media (min-width: 40.0625em) {
-    .app-step-nav--large .app-step-nav__paragraph {
-        padding-bottom: 30px;
-    }
-}
-
 .app-step-nav__list {
     padding: 0px 0px 10px;
     list-style: none;
@@ -625,54 +604,15 @@
     }
 }
 
-.app-step-nav__list-item {
-    margin-bottom: 10px;
-}
-
-.app-step-nav__link {
-    font-family: "GDS Transport", arial, sans-serif;
-    -webkit-font-smoothing: antialiased;
-    text-decoration: underline max(1px, 0.0625rem);
-    text-underline-offset: 0.1578em;
-}
-
-@media print {
-    .app-step-nav__link {
-        font-family: sans-serif;
+@media (min-width: 40.0625em) {
+    .app-step-nav__panel {
+        font-size: 16px;
+        line-height: 1.3;
     }
 }
 
-.app-step-nav__link:hover {
-    text-decoration-thickness: max(3px, 0.1875rem, 0.12em);
-    text-decoration-skip-ink: none;
-}
-
-.app-step-nav__link:focus {
-    outline: 3px solid transparent;
-    color: rgb(11, 12, 12);
-    background-color: rgb(255, 221, 0);
-    box-shadow: rgb(255, 221, 0) 0px -2px, rgb(11, 12, 12) 0px 4px;
-    text-decoration: none;
-}
-
-.app-step-nav__link:link {
-    color: rgb(29, 112, 184);
-}
-
-.app-step-nav__link:visited {
-    color: rgb(76, 44, 146);
-}
-
-.app-step-nav__link:hover {
-    color: rgb(0, 48, 120);
-}
-
-.app-step-nav__link:active {
-    color: rgb(11, 12, 12);
-}
-
-.app-step-nav__link:focus {
-    color: rgb(11, 12, 12);
+.app-step-nav__list-item {
+    margin-bottom: 10px;
 }
 
 .app-step-nav__step--active .app-step-nav__circle--number {
@@ -684,34 +624,12 @@
     color: #ffffff;
 }
 
-.app-step-nav-related--singular {
-    margin-bottom: 13px;
-}
-
 .app-step-nav-related {
     color: #0b0c0c;
     border-top: 2px solid #1d70b8;
     margin-bottom: 30px;
 }
 
-.app-step-nav-related--singular .app-step-nav-related__pretitle {
-    margin-bottom: 7.5px;
-}
-
-@media (min-width: 40.0625em) {
-    .app-step-nav-related__pretitle {
-        margin-bottom: 5px;
-    }
-}
-
-.app-step-nav-related__pretitle {
-    display: block;
-    margin-bottom: 15px;
-}
-
-@media (min-width: 40.0625em) {
-    .app-step-nav-related--singular .app-step-nav-related__heading {
-        font-size: 1.1875rem;
-        line-height: 1.4;
-    }
+.app-step-nav-related--singular {
+    margin-bottom: 13px;
 }

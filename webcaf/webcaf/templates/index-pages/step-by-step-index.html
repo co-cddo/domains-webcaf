@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Start page {{ block.super }}{% endblock %}
+{% block title %}Assess your cyber security and resilience with WebCAF: step by step {{ block.super }}{% endblock %}
 {% block content %}
     <div class="govuk-grid-row">
         <div class="govuk-grid-column-two-thirds">
@@ -23,7 +23,7 @@
                         peer review a WebCAF self-assessment</a>.</p>
                 </div>
             </details>
-            {% include 'index-pages/steps.html' %}
+            {% include 'index-pages/partials/steps.html' %}
         </div>
     </div>
     <link rel="stylesheet" href="{% static 'step-by-step/step-by-step.css' %}"/>
