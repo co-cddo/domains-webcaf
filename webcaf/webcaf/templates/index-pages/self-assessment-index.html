@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Start page {{ block.super }}{% endblock %}
+{% block content %}
+    <div class="govuk-grid-row">
+        <div class="govuk-grid-column-two-thirds">
+            <span class="govuk-caption-xl">Complete a WebCAF assessment</span>
+            <h1 class="govuk-heading-xl">Stage 3: Complete a WebCAF self-assessment</h1>
+            <p class="govuk-body">
+                During stage 3 of the GovAssure process, you will assess your systems,
+                gather supporting evidence and complete your self-assessment against the
+                Cyber Assessment Framework (CAF).
+            </p>
+            <p class="govuk-body">
+                Your independent or peer reviewer will use the WebCAF service in stage 4
+                to read your responses and verify your assessment.
+            </p>
+            <p class="govuk-body">
+                <a
+                        class="govuk-link"
+                        href="https://www.security.gov.uk/policy-and-guidance/govassure/stage-3-self-assessment/"
+                        rel="noreferrer noopener"
+                        target="_blank"
+                >Get help with completing your self-assessment using WebCAF (opens in
+                    new tab)</a
+                >.
+            </p>
+
+            {% include 'index-pages/time-out-warning.html' %}
+
+            <h2 class="govuk-heading-m">Before you start</h2>
+            <p class="govuk-body">
+                You must have completed stage 1 and stage 2. This means your organisation
+                will have:
+            </p>
+            <ul class="govuk-list govuk-list--bullet">
+                <li>completed a scoping document</li>
+                <li>identified which systems to assess</li>
+                <li>
+                    chosen the Basic or Enhanced CAF Profile for each system being assessed
+                </li>
+                <li>nominated a GovAssure lead to complete the self-assessment</li>
+                <li>created a secure evidence repository within your organisation</li>
+            </ul>
+
+            <a
+                    href="{% url 'my-account' %}"
+                    role="button"
+                    draggable="false"
+                    class="govuk-button govuk-button--start"
+                    data-module="govuk-button"
+                    data-govuk-button-init=""
+            >
+                Sign in
+                <svg
+                        class="govuk-button__start-icon"
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="17.5"
+                        height="19"
+                        viewBox="0 0 33 40"
+                        aria-hidden="true"
+                        focusable="false"
+                >
+                    <path fill="currentColor" d="M0 0h13l20 20-20 20H0l20-20z"></path>
+                </svg>
+            </a>
+        </div>
+        <div class="govuk-grid-column-one-third">
+            <div class="app-step-nav-related app-step-nav-related--singular">
+                <h2 class="app-step-nav-related__heading">
+                    <span class="app-step-nav-related__pretitle">Part of</span>
+                    <a class="govuk-link" href="{% url 'step-by-step-index' %}">Assess your cyber security and
+                        resilience with
+                        WebCAF: step by step</a>
+                </h2>
+            </div>
+            {% include 'index-pages/steps.html' with stage='stage-3-self-assessment' sidebar_enabled=True %}
+        </div>
+    </div>
+    <link rel="stylesheet" href="{% static 'step-by-step/step-by-step.css' %}"/>
+    <script src="{% static 'step-by-step/step-by-step-navigation.js' %}"></script>
+{% endblock %}

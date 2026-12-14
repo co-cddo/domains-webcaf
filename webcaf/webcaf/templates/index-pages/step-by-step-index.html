@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Start page {{ block.super }}{% endblock %}
+{% block content %}
+    <div class="govuk-grid-row">
+        <div class="govuk-grid-column-two-thirds">
+            <h1 class="govuk-heading-xl">Assess your cyber security and resilience with WebCAF: step by step</h1>
+            <p class="govuk-body">GovAssure is a 5-stage cyber assurance process used to understand the level of cyber
+                resilience across government.</p>
+            <p class="govuk-body">You will use this WebCAF service to complete stages 3, 4 and 5.</p>
+            <details class="govuk-details">
+                <summary class="govuk-details__summary">
+                <span class="govuk-details__summary-text">
+                  If you are a reviewer
+                </span>
+                </summary>
+                <div class="govuk-details__text">
+                    <p class="govuk-body">If you are an independent assurance reviewer, <a class="govuk-link"
+                                                                                           href="{% url 'have-an-iar' %}">sign
+                        in to review a WebCAF self-assessment</a>.</p>
+                    <p class="govuk-body">If you are a peer reviewer, <a href="{% url 'have-a-peer-review' %}"
+                                                                         class=" govuk-link">sign in to
+                        peer review a WebCAF self-assessment</a>.</p>
+                </div>
+            </details>
+            {% include 'index-pages/steps.html' %}
+        </div>
+    </div>
+    <link rel="stylesheet" href="{% static 'step-by-step/step-by-step.css' %}"/>
+    <script src="{% static 'step-by-step/step-by-step-navigation.js' %}"></script>
+{% endblock %}
