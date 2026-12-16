@@ -267,7 +267,7 @@
                     <form method="post">
                         {% csrf_token %}
                         <div class="govuk-form-group {% if form.confirm_bulk_review.errors %}govuk-form-group--error{% endif %}">
-                            <fieldset class="govuk-fieldset"
+                            <fieldset id="id_confirm_bulk_review" class="govuk-fieldset"
                                       {% if form.confirm_bulk_review.errors %}aria-describedby="confirm_bulk_review-error"{% endif %}>
                                 <legend class="govuk-fieldset__legend govuk-fieldset__legend--s">
                                     Have you reviewed all the recommendations?
@@ -279,12 +279,12 @@
                                 {% endif %}
                                 <div class="govuk-radios govuk-radios--inline" data-module="govuk-radios">
                                     <div class="govuk-radios__item">
-                                        <input class="govuk-radios__input" id="id_confirm_bulk_review"
+                                        <input class="govuk-radios__input" id="confirm_bulk_review"
                                                name="confirm_bulk_review"
                                                type="radio" value="yes" aria-controls="conditional-confirm_bulk_review"
                                                {% if form.confirm_bulk_review.value == "yes" %}checked{% endif %}
                                                aria-expanded="false">
-                                        <label class="govuk-label govuk-radios__label" for="id_confirm_bulk_review">
+                                        <label class="govuk-label govuk-radios__label" for="confirm_bulk_review">
                                             Yes
                                         </label>
                                     </div>

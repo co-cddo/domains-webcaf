@@ -87,14 +87,14 @@
                                     <span class="govuk-visually-hidden">Error:</span> {{ form.recommendation_actioned.errors.0 }}
                                 </p>
                             {% endif %}
-                            <div class="govuk-radios" data-module="govuk-radios">
+                            <div id="id_recommendation_actioned" class="govuk-radios" data-module="govuk-radios">
                                 <div class="govuk-radios__item">
-                                    <input class="govuk-radios__input" id="id_recommendation_actioned"
+                                    <input class="govuk-radios__input" id="actioned_answer_yes"
                                            name="recommendation_actioned"
                                            {% if form.recommendation_actioned.value == 'action_planned' %}checked{% endif %}
                                            type="radio" value="action_planned">
                                     <label class="govuk-label govuk-radios__label"
-                                           for="id_recommendation_actioned">
+                                           for="actioned_answer_yes">
                                         Yes
                                     </label>
                                 </div>
@@ -208,7 +208,8 @@
                                                        value="{{ form.action_owner.value|default_if_none:'' }}"
                                                        aria-describedby="action_owner-hint{% if form.action_owner.errors %} action_owner-error{% endif %}">
                                             </div>
-                                            <div class="govuk-form-group {% if form.resources_available.errors %}govuk-form-group--error{% endif %}">
+                                            <div id="id_resources_available"
+                                                 class="govuk-form-group {% if form.resources_available.errors %}govuk-form-group--error{% endif %}">
                                                 <fieldset class="govuk-fieldset"
                                                           aria-describedby="resources_available-hint{% if form.resources_available.errors %} resources_available-error{% endif %}">
                                                     <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
@@ -226,12 +227,12 @@
                                                     <div class="govuk-radios" data-module="govuk-radios">
                                                         <div class="govuk-radios__item">
                                                             <input class="govuk-radios__input"
-                                                                   id="id_resources_available"
+                                                                   id="resources_available"
                                                                    name="resources_available" type="radio"
                                                                    {% if form.resources_available.value == 'yes' %}checked{% endif %}
                                                                    value="yes">
                                                             <label class="govuk-label govuk-radios__label"
-                                                                   for="id_resources_available">
+                                                                   for="resources_available">
                                                                 Yes
                                                             </label>
                                                         </div>
@@ -261,7 +262,8 @@
                                                     </div>
                                                 </fieldset>
                                             </div>
-                                            <div class="govuk-form-group {% if form.budget_available.errors %}govuk-form-group--error{% endif %}">
+                                            <div id="id_budget_available"
+                                                 class="govuk-form-group {% if form.budget_available.errors %}govuk-form-group--error{% endif %}">
                                                 <fieldset
                                                         class="govuk-fieldset"
                                                         aria-describedby="budget_available-hint{% if form.budget_available.errors %} budget_available-error{% endif %}">
@@ -280,12 +282,12 @@
                                                     <div class="govuk-radios" data-module="govuk-radios">
                                                         <div class="govuk-radios__item">
                                                             <input class="govuk-radios__input"
-                                                                   id="id_budget_available"
+                                                                   id="budget_available"
                                                                    name="budget_available" type="radio"
                                                                    {% if form.budget_available.value == 'yes' %}checked{% endif %}
                                                                    value="yes">
                                                             <label class="govuk-label govuk-radios__label"
-                                                                   for="id_budget_available">
+                                                                   for="budget_available">
                                                                 Yes
                                                             </label>
                                                         </div>
@@ -315,7 +317,8 @@
                                                     </div>
                                                 </fieldset>
                                             </div>
-                                            <div class="govuk-form-group {% if form.target_date_provided.errors %}govuk-form-group--error{% endif %}">
+                                            <div id="id_target_date_provided"
+                                                 class="govuk-form-group {% if form.target_date_provided.errors %}govuk-form-group--error{% endif %}">
                                                 <fieldset class="govuk-fieldset"
                                                           {% if form.target_date_provided.errors %}aria-describedby="target_date_provided-error"{% endif %}>
                                                     <legend class="govuk-fieldset__legend govuk-fieldset__legend--m">
@@ -329,14 +332,14 @@
                                                     <div class="govuk-radios" data-module="govuk-radios">
                                                         <div class="govuk-radios__item">
                                                             <input class="govuk-radios__input"
-                                                                   id="id_target_date_provided"
+                                                                   id="target_date_provided"
                                                                    name="target_date_provided" type="radio"
                                                                    {% if form.target_date_provided.value == 'yes' %}checked{% endif %}
                                                                    value="yes"
                                                                    aria-controls="conditional-target_date_provided"
                                                                    aria-expanded="false">
                                                             <label class="govuk-label govuk-radios__label"
-                                                                   for="id_target_date_provided">
+                                                                   for="target_date_provided">
                                                                 Yes
                                                             </label>
                                                             <div class="govuk-radios__conditional govuk-radios__conditional--hidden"
