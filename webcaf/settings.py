@@ -318,7 +318,6 @@ NOTIFY_TIP_SUBMITTED_TEMPLATE_ID = env.str("NOTIFY_TIP_SUBMITTED_TEMPLATE_ID", "
 NOTIFY_NEW_USER_TEMPLATE_ID = env.str("NOTIFY_NEW_USER_TEMPLATE_ID", "")
 NOTIFY_NEW_SYSTEM_TEMPLATE_ID = env.str("NOTIFY_NEW_SYSTEM_TEMPLATE_ID", "")
 
-
 OIDC_RP_SCOPES = env.str("OIDC_RP_SCOPES", "openid email profile")
 OIDC_RP_SIGN_ALGO = env.str("OIDC_RP_SIGN_ALGO", "RS256")
 if DEBUG:
@@ -348,7 +347,7 @@ if SENTRY_DSN:
     import sentry_sdk
     from sentry_sdk.types import SamplingContext
 
-    def scrub_headers(event, hint):
+    def scrub_event_headers(event, hint):
         request = event.get("request", {})
         headers = request.get("headers", {})
 
@@ -361,6 +360,12 @@ if SENTRY_DSN:
         event["request"] = request
 
         return event
+
+    def scrub_span_headers(span, hint):
+        attributes = span.get("attributes", {})
+        # Header names in span attribs are normalised as lower case
+        attributes.pop("http.request.header.x-cf-key", None)
+        return span
 
     def traces_sampler(sampling_context: SamplingContext) -> float:
         """
@@ -383,8 +388,20 @@ if SENTRY_DSN:
         dsn=SENTRY_DSN,
         environment=ENVIRONMENT,
         traces_sampler=traces_sampler,
-        before_send=scrub_headers,
-        before_send_transaction=scrub_headers,
+        before_send=scrub_event_headers,
+        before_send_span=scrub_span_headers,
+        data_collection={
+            "user_info": False,
+            "cookies": {"mode": "off"},
+            "http_bodies": [],
+            "database_query_data": False,
+            "http_headers": {
+                "request": {
+                    "mode": "denylist",
+                    "terms": ["x-cf-key"],
+                },
+            },
+        },
     )
 
 # sets session timeout at 90 minutes
