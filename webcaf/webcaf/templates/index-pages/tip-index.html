@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Stage 5: Create a Targeted Improvement Plan (TIP) {{ block.super }}
+{% endblock %}
+{% block content %}
+    <div class="govuk-grid-row">
+        <div class="govuk-grid-column-two-thirds">
+            <span class="govuk-caption-xl">Complete a WebCAF assessment</span>
+            <h1 class="govuk-heading-xl">
+                Stage 5: Create a Targeted Improvement Plan (TIP)
+            </h1>
+            <p class="govuk-body">
+                In the fifth step of the GovAssure process, you will create a Targeted
+                Improvement Plan (TIP) for your organisation using the WebCAF service. You
+                will do this by recording actions that address the recommendations in your
+                stage 4 review.
+            </p>
+            <p class="govuk-body">
+                You will create a separate TIP for each system that has been assessed and
+                independently or peer reviewed.
+            </p>
+            <p class="govuk-body">
+                <a
+                        class="govuk-link"
+                        href="https://www.security.gov.uk/policy-and-guidance/govassure/stage-5-final-assessment-and-targeted-improvement-plan-get-well-plan/"
+                        rel="noreferrer noopener"
+                        target="_blank"
+                >Get help with creating a TIP in WebCAF following an IARR (opens in new
+                    tab)</a
+                >.
+            </p>
+            <p class="govuk-body">
+                <a
+                        class="govuk-link"
+                        href="https://www.security.gov.uk/policy-and-guidance/govassure/stage-5-create-a-targeted-improvement-plan-tip-peer-review-report/"
+                        rel="noreferrer noopener"
+                        target="_blank"
+                >Get help with creating a TIP in WebCAF following a Peer Review (opens
+                    in new tab)</a
+                >.
+            </p>
+
+            {% include 'index-pages/time-out-warning.html' %}
+
+            <h2 class="govuk-heading-m">Before you start</h2>
+            <p class="govuk-body">
+                To complete your TIP, you must have completed stages 3 and 4. This means
+                you already have had either:
+            </p>
+            <ul class="govuk-list govuk-list--bullet">
+                <li>a Peer Review with a finalised report</li>
+                <li>an Independent Assurance Review with a finalised report</li>
+            </ul>
+
+            <a
+                    href="{% url 'my-account' %}"
+                    role="button"
+                    draggable="false"
+                    class="govuk-button govuk-button--start"
+                    data-module="govuk-button"
+            >
+                Sign in
+                <svg
+                        class="govuk-button__start-icon"
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="17.5"
+                        height="19"
+                        viewBox="0 0 33 40"
+                        aria-hidden="true"
+                        focusable="false"
+                >
+                    <path fill="currentColor" d="M0 0h13l20 20-20 20H0l20-20z"></path>
+                </svg>
+            </a>
+        </div>
+        <div class="govuk-grid-column-one-third">
+            {% include 'index-pages/partials/nav-header.html' %}
+            {% include 'index-pages/partials/steps.html' with stage='stage-5-tip' sidebar_enabled=True %}
+        </div>
+    </div>
+    <link rel="stylesheet" href="{% static 'step-by-step/step-by-step.css' %}"/>
+    <script src="{% static 'step-by-step/step-by-step-navigation.js' %}"></script>
+{% endblock %}

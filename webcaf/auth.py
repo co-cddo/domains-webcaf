@@ -141,6 +141,12 @@ class LoginRequiredMiddleware:
             "/peer-review",
             "/robots.txt",
             "/sitemap.xml",
+            "/favicon.ico",
+            "/step-by-step/",
+            "/self-assessment/",
+            "/have-an-iar/",
+            "/have-a-peer-review/",
+            "/tip/",
         ]
 
     def __call__(self, request):

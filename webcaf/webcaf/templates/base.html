@@ -69,7 +69,8 @@
                             </h2>
                             <div class="govuk-cookie-banner__content">
                                 <p class="govuk-body">We use essential cookies to make this website work.</p>
-                                <p class="govuk-body">We want to set additional cookies to remember your settings, understand how
+                                <p class="govuk-body">We want to set additional cookies to remember your settings,
+                                    understand how
                                     people use the
                                     service, and make improvements.</p>
                             </div>
@@ -94,7 +95,8 @@
                     <div class="govuk-grid-row">
                         <div class="govuk-grid-column-two-thirds">
                             <div class="govuk-cookie-banner__content">
-                                <p class="govuk-body">You have successfully updated your cookie setting. You can <a class="govuk-link" href="{% url 'cookies' %}">
+                                <p class="govuk-body">You have successfully updated your cookie setting. You can <a
+                                        class="govuk-link" href="{% url 'cookies' %}">
                                     change your cookie settings</a> at any time.
                                 </p>
                             </div>
@@ -282,6 +284,7 @@
 
 <script type="module" defer nonce="{{ request.csp_nonce }}">
     import {initAll, CharacterCount} from '{% static "govuk-frontend-5.11.1.min.js" %}'
+
     {#This is needed to initialise the char count for dynamically added text boxes#}
     window.init_char_count = function (element) {
         new CharacterCount(element);
@@ -290,5 +293,6 @@
         initAll()
     })
 </script>
+
 </body>
 </html>
