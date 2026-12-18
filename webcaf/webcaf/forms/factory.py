@@ -17,7 +17,7 @@ class WordCountValidator:
 
     def __init__(self, max_words, label: str = "This field"):
         """
-        Initializes the WordCountValidator with a maximum word count and an optional
+        Initialises the WordCountValidator with a maximum word count and an optional
         label.
         """
         self.max_words = max_words

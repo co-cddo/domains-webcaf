@@ -24,6 +24,7 @@ class OutcomeIndicatorsViewTests(BaseViewTest):
         # URL name is added dynamically by the CAF32 router in AppConfig.ready()
         cls.url = reverse("caf32_indicators_A1.a")
         cls.confirmation_url = reverse("caf32_confirmation_A1.a")
+        cls.objective_url = reverse("caf32_objective_A")
 
     def setUp(self):
         self.client = Client()
@@ -108,6 +109,75 @@ class OutcomeIndicatorsViewTests(BaseViewTest):
             self.assessment.assessments_data["A1.a"]["indicators"]["achieved_A1.a.5_comment"],
             "Draft response",
         )
+
+    def test_saving_indicators_as_draft_marks_outcome_incomplete(self):
+        response = self.client.post(
+            self.url,
+            data={
+                "save_action": "save-only",
+                "achieved_A1.a.5": True,
+                "achieved_A1.a.5_comment": "Draft response",
+            },
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], self.url)
+        self.assessment.refresh_from_db()
+        self.assertIs(self.assessment.assessments_data["A1.a"]["confirmation"]["draft"], True)
+        self.assertFalse(get_outcome_details(self.assessment, "A1.a")["complete"])
+
+        objective_response = self.client.get(self.objective_url)
+
+        self.assertTemplateUsed(objective_response, "partials/principal_summary-list.html")
+        self.assertInHTML(
+            """<strong class="govuk-tag govuk-tag--blue govuk-!-margin-top-1">
+                Incomplete
+            </strong>""",
+            objective_response.content.decode(),
+        )
+
+    def test_indicator_draft_is_only_cleared_after_confirmation_is_saved(self):
+        self.client.post(
+            self.url,
+            data={"save_action": "save-only", "achieved_A1.a.5_comment": "Draft response"},
+        )
+
+        indicator_response = self.client.post(
+            self.url,
+            data={
+                "achieved_A1.a.5": True,
+                "achieved_A1.a.6": True,
+                "achieved_A1.a.7": True,
+                "achieved_A1.a.8": True,
+                "not-achieved_A1.a.1": False,
+                "not-achieved_A1.a.2": False,
+                "not-achieved_A1.a.3": False,
+                "not-achieved_A1.a.4": False,
+                "achieved_A1.a.5_comment": "Final response",
+                "achieved_A1.a.6_comment": "",
+                "achieved_A1.a.7_comment": "",
+                "achieved_A1.a.8_comment": "",
+            },
+        )
+
+        self.assertEqual(indicator_response.status_code, 302)
+        self.assertEqual(indicator_response["Location"], self.confirmation_url)
+        self.assessment.refresh_from_db()
+        self.assertIs(self.assessment.assessments_data["A1.a"]["confirmation"]["draft"], True)
+        self.assertTrue(is_outcome_partially_complete(self.assessment, "A1.a"))
+
+        confirmation_response = self.client.post(
+            self.confirmation_url,
+            data={
+                "confirm_outcome": "confirm",
+                "confirm_outcome_confirm_comment": "This is my valid summary",
+            },
+        )
+
+        self.assertEqual(confirmation_response.status_code, 302)
+        self.assessment.refresh_from_db()
+        self.assertNotIn("draft", self.assessment.assessments_data["A1.a"]["confirmation"])
+        self.assertFalse(is_outcome_partially_complete(self.assessment, "A1.a"))
 
     def test_can_save_multiple_drafts_then_continue_with_valid_indicators(self):
         first_draft = self.client.post(
@@ -319,6 +389,7 @@ class OutcomeIndicatorsViewTests(BaseViewTest):
             ("confirmed", "This is my summary", False, True, False),
             ("confirmed_draft", "This is my summary", True, False, True),
             ("unconfirmed", "", False, False, False),
+            ("indicators_draft", "", True, False, True),
         ]
     )
     def test_outcome_details_and_partial_completion(

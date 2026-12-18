@@ -17,6 +17,7 @@ from django.views.generic import FormView
 
 from webcaf.webcaf.caf.util import IndicatorStatusChecker
 from webcaf.webcaf.forms.general import ContinueForm, NextActionForm
+from webcaf.webcaf.models import Assessment
 from webcaf.webcaf.utils import mask_email
 from webcaf.webcaf.utils.caf import CafFormUtil
 from webcaf.webcaf.utils.permission import PermissionUtil
@@ -176,9 +177,12 @@ class BaseIndicatorsFormView(FormViewWithBreadcrumbs):
                         k: v
                         for k, v in assessment.assessments_data[self.class_id]["confirmation"].items()
                         # This is the comment associated with the confirmation
+                        # and the draft status tht needs to be preserved and
+                        # the draft status will be checked separately
                         if k
                         in [
                             "confirm_outcome_confirm_comment",
+                            "draft",
                         ]
                     }
 
@@ -188,11 +192,9 @@ class BaseIndicatorsFormView(FormViewWithBreadcrumbs):
                     )
 
             assessment.assessments_data[self.class_id][self.stage] = form.cleaned_data
-            if assessment.assessments_data[self.class_id].get("confirmation"):
-                if form.is_save_only():
-                    assessment.assessments_data[self.class_id].get("confirmation")["draft"] = True
-                else:
-                    assessment.assessments_data[self.class_id].get("confirmation").pop("draft", None)
+            # We specifically have to set the attribute here to prevent it being
+            # overwritten
+            self.toggle_draft_status(assessment, form)
             assessment.last_updated_by = current_user_profile.user
             assessment.save()
             self.logger.info(
@@ -211,6 +213,25 @@ class BaseIndicatorsFormView(FormViewWithBreadcrumbs):
             return HttpResponseNotFound("Requested assessment could not be found.")
 
         return FormView.form_valid(self, form)
+
+    def toggle_draft_status(self, assessment: Assessment, form):
+        """
+        Toggles the draft status of an assessment based on the form data.
+
+        :param assessment: The assessment object.
+        :param form: The form object.
+        :return: None
+        """
+        confirmation = assessment.assessments_data[self.class_id].get("confirmation")
+        if not confirmation:
+            confirmation = {}
+            assessment.assessments_data[self.class_id]["confirmation"] = confirmation
+        if form.is_save_only():
+            confirmation["draft"] = True
+        # We only removed the draft status
+        # when the confirmation comes out of draft status
+        elif self.stage == "confirmation":
+            confirmation.pop("draft", None)
 
     def form_invalid(self, form):
         return FormView.form_invalid(self, form)
@@ -391,7 +412,8 @@ class OutcomeConfirmationView(BaseIndicatorsFormView):
         outcome = cleaned_data.get("confirm_outcome", "")
         assessment = SessionUtil.get_current_assessment(self.request)
 
-        # Save only path
+        # Data validation path, check the comment exists if we are
+        # on the save and continue path
         if not form.is_save_only():
             # When user clicks save and continue.
             if not outcome.startswith("back_to_achieved"):
@@ -403,14 +425,11 @@ class OutcomeConfirmationView(BaseIndicatorsFormView):
                     form.add_error(
                         f"confirm_outcome_{outcome}_comment", ValidationError("Provide a contributing outcome summary")
                     )
-                # We directly call super as we don't want to call form_invalid here.'This
-                # is because
-                # form_invalid will us purly to capture non selected questions and we
-                # cannot have
-                # optional logic to handle this.
             else:
+                # User clicked back to the indicator change answers screen
                 return redirect(reverse_lazy(f"{assessment.framework}_indicators_{self.class_id}"))
 
+        # If validation errors, go back to the input screen
         if form.errors:
             return super().form_invalid(form)
 

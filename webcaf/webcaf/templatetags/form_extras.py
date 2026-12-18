@@ -113,13 +113,11 @@ def get_outcome_details(assessment, outcome_id):
 def is_outcome_partially_complete(assessment, outcome_id):
     """
     Check if a specific outcome within an assessment is partially complete.
-    This is checked by verifying if the outcome section has a confirmation and if the
-    confirmation has the draft attribute.
+    An outcome is partially complete when its confirmation data is marked as a draft.
     :return: True if the outcome is partially complete, False otherwise.
     :rtype: bool
     """
-    # Confirmation is present in the data
-    return assessment.is_outcome_confirmed(outcome_id) and assessment.is_outcome_confirmation_in_draft(outcome_id)
+    return assessment.is_outcome_confirmation_in_draft(outcome_id)
 
 
 @register.simple_tag()

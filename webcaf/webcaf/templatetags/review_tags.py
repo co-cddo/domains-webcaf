@@ -50,7 +50,7 @@ def is_partially_reviewed(objective_code: str, outcome_code: str, review: Review
         return False
     # Check if any of the review outcome values are not None or empty, excluding the
     # "review_decision" key
-    return any(1 for k, v in review_outcome.items() if v not in [None, ""] and k != "review_decision")
+    return any(v not in (None, "") for k, v in review_outcome.items() if k != "review_decision")
 
 
 @register.filter()

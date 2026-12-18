@@ -281,7 +281,7 @@ class Assessment(ReferenceGeneratorMixin, models.Model):
         section = self.get_section_by_outcome_id(outcome_id)
         return section and section.get("confirmation", {}).get("draft", False)
 
-    def is_outcome_confirmed(self, outcome_id: str):
+    def is_outcome_confirmed(self, outcome_id: str) -> bool:
         """
         Returns True if the outcome is confirmed, False otherwise
         """
