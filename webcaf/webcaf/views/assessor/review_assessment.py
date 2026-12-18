@@ -1,7 +1,8 @@
 import logging
 from abc import ABC, abstractmethod
-from typing import final
+from typing import Any, final
 
+from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.transaction import atomic
 from django.forms import (
@@ -33,17 +34,105 @@ from webcaf.webcaf.utils.session import SessionUtil
 from webcaf.webcaf.views.assessor.util import BaseReviewMixin
 
 
+class ReviewOutcomeValidationHelper:
+    """
+    Helper class to validate the review outcome form.
+    This class provides methods to validate the review outcome form based on the
+    presence of review decision, review comment, and indicator answers. It is
+    designed to be used in conjunction with a form instance to enforce validation
+    rules specific to the review process.
+    """
+
+    def __init__(self, form):
+        self.form = form
+
+    def is_save_only(self) -> bool:
+        """
+        If this is bound (form submission) and contains save_action
+        set to 'save-only', then return True.
+        """
+        return self.form.is_bound and self.form.data.get("save_action") == "save-only"
+
+    def clean(self, cleaned_data: dict[str, Any] | None) -> dict[str, Any] | None:
+        """
+        Validates the form data based on the presence of review decision,
+        review comment, and indicator answers. If the form is in "save-only" mode,
+        it checks for the presence of review decision and review comment, and ensures
+        that all indicators are answered. If any of these conditions are not met,
+        it adds an error to the form and clears the review decision field.
+        :param cleaned_data:
+        :return:
+        """
+        if not self.is_save_only():
+            return cleaned_data
+
+        if not self.is_review_decision_present():
+            return cleaned_data
+
+        if self.is_all_indicators_answered() and self.is_review_comment_present():
+            return cleaned_data
+
+        # Review decision is present and either not all indicators are
+        # answered or review comment is not present.
+        self.form.add_error(
+            None,
+            "Please answer all indicators and add a review comment before saving the review decision",
+        )
+
+        self.form.data = self.form.data.copy()
+        self.form.data["review_decision"] = ""
+        return cleaned_data
+
+    def is_review_decision_present(self) -> bool:
+        """
+        Checks if a non-empty review decision was submitted.
+        """
+        return self.form.is_bound and self.form.data.get("review_decision") not in (None, "")
+
+    def is_all_indicators_answered(self) -> bool:
+        """
+        Checks if all indicator fields in the form have been answered.
+        """
+        for field_name in self.form.fields:
+            # Identify non-indicator fields by excluding comment fields
+            # and review decision/comment fields
+            if field_name.endswith("_comment") or field_name == "review_decision" or field_name == "review_comment":
+                continue
+            # Check if the indicator field is present in the form data and has a value
+            if self.form.data.get(field_name) is not None:
+                comment_field_name = field_name + "_comment"
+                comment_field = self.form.fields[comment_field_name]
+                if comment_field.required and self.form.data.get(comment_field_name) in (None, ""):
+                    # This indicator has a required comment field that is not filled
+                    # in, so not all indicators are answered
+                    return False
+            else:
+                # No value for the indicator field, so not all indicators are answered
+                return False
+        return True
+
+    def is_review_comment_present(self) -> bool:
+        """
+        Checks if a review comment is present.
+        """
+        review_comment = self.form.data.get("review_comment")
+        return self.form.is_bound and review_comment is not None and review_comment != ""
+
+
 class ObjectiveSummaryView(BaseReviewMixin, DetailView):
     """
-    Represents the view for displaying and managing the objective summary within a review
+    Represents the view for displaying and managing the objective summary within a
+    review
     assessment process.
 
     This class is a concrete implementation of reviewed-based views which renders the
-    objective summary for a specific objective code and allows navigation between objectives
+    objective summary for a specific objective code and allows navigation between
+    objectives
     within that review. It integrates template rendering and context enrichment for
     specific use cases in the review process.
 
-    :ivar template_name: Path to the template file used to render the objective summary page.
+    :ivar template_name: Path to the template file used to render the objective
+    summary page.
     :type template_name: str
     :ivar model: The model class associated with this view.
     :type model: Review
@@ -137,11 +226,18 @@ class OutcomeView(BaseReviewMixin, UpdateView):
     def form_valid(self, form: ModelForm):
         review: Review = form.instance
         review.set_outcome_review(self.kwargs["objective_code"], self.kwargs["outcome_code"], form.cleaned_data)
-        return super().form_valid(form)
+        form_valid_response = super().form_valid(form)
+
+        if form.is_save_only():  # type: ignore [attr-defined]
+            # Go back to the same page and show a message that the draft was saved
+            messages.success(self.request, "Draft saved")
+            return redirect(self.request.path)
+        return form_valid_response
 
     def get_form_class(self):
         """
-        Generates and returns a form class dynamically based on the provided review data,
+        Generates and returns a form class dynamically based on the provided review
+        data,
         objective code, and outcome code. Forms are tailored to the specific assessment
         requirements and are intended to facilitate interactive work with dynamic
         datasets.
@@ -183,7 +279,7 @@ class OutcomeView(BaseReviewMixin, UpdateView):
                         error_messages={"required": f"{labels[indicator]} statement {idx}: Select yes or no"},
                     )
 
-                    max_word_count = 750 if review.assessment.review_type != "peer_review" else 500
+                    max_word_count = 750 if (review.assessment.review_type != "peer_review") else 500
                     comment_required = (
                         review.assessment.review_type != "peer_review"
                         and answered_statements["indicators"].get(indicator_comment, "") != ""
@@ -192,13 +288,18 @@ class OutcomeView(BaseReviewMixin, UpdateView):
                     fields[indicator_comment] = CharField(
                         label=f"{labels[indicator]} statement {idx} Alternative controls",
                         help_text=answered_statements["indicators"].get(indicator_comment, ""),
-                        validators=([WordCountValidator(max_word_count)]),
+                        validators=(
+                            [WordCountValidator(max_word_count, f"{labels[indicator]} statement {idx} comments")]
+                        ),
                         # Assign the index, so the files can be ordered based on it.
                         widget=Textarea(attrs={"rows": 5, "max_words": max_word_count, "idx": sort_index}),
-                        # You only require the inout if they have entered any text already
+                        # You only require the inout if they have entered any text
+                        # already
                         required=comment_required,
                         error_messages={
-                            "required": f"{labels[indicator]} statement {idx}: Add comments on alternative controls or exemptions"
+                            "required": f"{labels[indicator]} statement {idx}: Add "
+                            f"comments on alternative controls or "
+                            f"exemptions"
                         },
                     )
 
@@ -211,17 +312,18 @@ class OutcomeView(BaseReviewMixin, UpdateView):
                         ("partially-achieved", "Partially achieved"),
                         ("not-achieved", "Not achieved"),
                     ]
-                    # Check if the outcome is partially achieved, if so, only allow achieved and not achieved
+                    # Check if the outcome is partially achieved, if so, only allow
+                    # achieved and not achieved
                     if outcome["indicators"].get("partially-achieved")
                     else [("achieved", "Achieved"), ("not-achieved", "Not achieved")]
                 ),
                 error_messages={"required": "Select an outcome status"},
             )
-            max_word_count = 1500 if self.object.assessment.review_type != "peer_review" else 500
+            max_word_count = 1500 if (self.object.assessment.review_type != "peer_review") else 500
             fields["review_comment"] = CharField(
                 help_text="Comment on the contributing outcome",
                 label="Review comment",
-                validators=([WordCountValidator(max_word_count)]),
+                validators=([WordCountValidator(max_word_count, "Review comment")]),
                 widget=Textarea(
                     attrs={"rows": 20, "max_words": max_word_count},
                 ),
@@ -241,6 +343,23 @@ class OutcomeView(BaseReviewMixin, UpdateView):
                     initial_values = review.get_outcome_review(objective_code, outcome_code)
                     for key, value in initial_values.items():
                         self.fields[key].initial = value
+                    if self.is_save_only() and not self.is_review_decision_present():
+                        # If this is a save-only action,
+                        # we don't need to validate the review outcome form
+                        # unless the review decision is present
+                        for field in self.fields.values():
+                            field.required = False
+
+                def is_save_only(self) -> bool:
+                    return ReviewOutcomeValidationHelper(self).is_save_only()
+
+                def is_review_decision_present(self) -> bool:
+                    return ReviewOutcomeValidationHelper(self).is_review_decision_present()
+
+                def clean(self) -> dict[str, Any] | None:
+                    # Now get the cleaned data from the parent class and validate it
+                    cleaned_data = super().clean()
+                    return ReviewOutcomeValidationHelper(self).clean(cleaned_data)
 
             return ReviewOutcomeForm
 
@@ -282,7 +401,8 @@ class AddRecommendationView(BaseReviewMixin, UpdateView, ABC):
         """
         return formset_factory(
             PeerReviewRecommendationForm if self.object.assessment.review_type == "peer_review" else RecommendationForm,
-            # Show the extra form initially, otherwise let the user decide if they want to add more recommendations
+            # Show the extra form initially, otherwise let the user decide if they
+            # want to add more recommendations
             extra=1 if not self.get_initial() else 0,
             can_delete=True,
         )
@@ -322,12 +442,15 @@ class AddRecommendationView(BaseReviewMixin, UpdateView, ABC):
 
     def form_valid(self, comment_formset):
         """
-        Processes and validates comment forms, handles preview and confirmation statuses, and determines the
+        Processes and validates comment forms, handles preview and confirmation
+        statuses, and determines the
         appropriate response or redirection based on user actions.
 
-        :param comment_formset: A formset containing the forms representing user comments.
+        :param comment_formset: A formset containing the forms representing user
+        comments.
         :type comment_formset: BaseFormSet
-        :return: A TemplateResponse object with context data or a redirect to the success URL based on the
+        :return: A TemplateResponse object with context data or a redirect to the
+        success URL based on the
                  user's form submission.
         :rtype: Union[TemplateResponse, HttpResponseRedirect]
         """
@@ -346,7 +469,8 @@ class AddRecommendationView(BaseReviewMixin, UpdateView, ABC):
             self.save_recommendations(comments)
             return redirect(self.get_success_url())
         elif preview_form.cleaned_data["preview_status"] == "preview":
-            # Data validation errors are handled by the formset, so we only need to check for empty forms
+            # Data validation errors are handled by the formset, so we only need to
+            # check for empty forms
 
             for index, form in enumerate(comment_formset.forms, 1):
                 if not form.cleaned_data:
@@ -404,14 +528,18 @@ class AddOutcomeRecommendationView(AddRecommendationView):
     """
     Handles the addition of outcome-specific recommendations for an assurance review.
 
-    This class facilitates the retrieval, contextualization, and saving of recommendations specific to
-    an outcome under a broader objective. It works within the context of an assurance review process,
+    This class facilitates the retrieval, contextualization, and saving of
+    recommendations specific to
+    an outcome under a broader objective. It works within the context of an assurance
+    review process,
     allowing users to summarize direct improvement areas identified for a given outcome.
 
-    :ivar object: Instance of the model that provides access to methods for managing outcome
+    :ivar object: Instance of the model that provides access to methods for managing
+    outcome
         recommendations and associated data.
     :type object: Any
-    :ivar kwargs: Dictionary of keyword arguments passed during view initialization, containing
+    :ivar kwargs: Dictionary of keyword arguments passed during view initialization,
+    containing
         details like `objective_code` and `outcome_code` relevant to recommendations.
     :type kwargs: dict
     """
@@ -440,7 +568,8 @@ class AddOutcomeRecommendationView(AddRecommendationView):
             },
             {
                 "url": None,
-                "text": f"Add{' ' if self.object.assessment.review_type == 'peer_review' else ' risks and '}recommendations for {outcome['code']} - {outcome['title']}",
+                "text": f"Add"
+                f"{' ' if self.object.assessment.review_type == 'peer_review' else ' risks and '}recommendations for {outcome['code']} - {outcome['title']}",
             },
         ]
         return data
@@ -489,7 +618,8 @@ class BaseAddCommentsView(BaseReviewMixin, UpdateView, ABC):
         This method should be implemented by subclasses to provide functionality
         for assigning a comment to a specific review instance.
 
-        *NOTE*: Do not call form.save() in this method. As it is called by the parent class.
+        *NOTE*: Do not call form.save() in this method. As it is called by the parent
+        class.
 
         :param comments: New comment to be set.
         :type comments: Str
@@ -676,7 +806,8 @@ class AddObjectiveAreasOfImprovementView(AddObjectiveCommentsView):
 
 class AddObjectiveAreasOfGoodPracticeView(AddObjectiveCommentsView):
     """
-    Represents a detailed view for adding comments related to objective areas of good practice.
+    Represents a detailed view for adding comments related to objective areas of good
+    practice.
 
     This class extends the functionality to manage the process of adding comments
     specifically for the category "objective areas of good practice" and also handles
@@ -718,10 +849,13 @@ class AddReviewCommentsView(BaseAddCommentsView, ABC):
 
     def set_comments(self, comments: str, instance: Review):
         """
-        Sets comments for the specified instance by associating them with a specific category.
+        Sets comments for the specified instance by associating them with a specific
+        category.
 
-        The function uses the provided comments and links them to a category obtained from
-        the instance method ``get_comment_category``. This ensures that additional detail
+        The function uses the provided comments and links them to a category obtained
+        from
+        the instance method ``get_comment_category``. This ensures that additional
+        detail
         is updated within the specified instance.
 
         :param comments: The comments to be added for the instance.
@@ -823,13 +957,17 @@ class AddReviewMethodView(ErrorMessageOverrideMixin, AddReviewCommentsView):
 
 class AddIarPeriodView(AddReviewCommentsView):
     """
-    Handles the addition of review comments for an IAR (Independent Assessment Report) period.
+    Handles the addition of review comments for an IAR (Independent Assessment
+    Report) period.
 
-    This class is responsible for rendering the IAR period review comment page and processing
-    the related form data. It extends functionality from AddReviewCommentsView to support
+    This class is responsible for rendering the IAR period review comment page and
+    processing
+    the related form data. It extends functionality from AddReviewCommentsView to
+    support
     specific customization required for IAR period reviews.
 
-    :ivar template_name: Path to the template used for rendering the IAR period review page.
+    :ivar template_name: Path to the template used for rendering the IAR period
+    review page.
     :type template_name: str
     :ivar form_class: Form class used to handle input data for the review period.
     :type form_class: type
@@ -856,10 +994,13 @@ class AddIarPeriodView(AddReviewCommentsView):
 
 class AddCompanyDetailsView(AddReviewCommentsView):
     """
-    Handles the presentation and logic for adding company details in the review assessment process.
+    Handles the presentation and logic for adding company details in the review
+    assessment process.
 
-    This view is tailored to manage the display and submission of company detail forms. It extends
-    the functionality of AddReviewCommentsView, inheriting its capabilities while also customizing
+    This view is tailored to manage the display and submission of company detail
+    forms. It extends
+    the functionality of AddReviewCommentsView, inheriting its capabilities while
+    also customizing
     the behavior for company-specific details.
 
     :ivar template_name: The path to the template used for rendering the view.
@@ -904,7 +1045,8 @@ class AddCompanyDetailsView(AddReviewCommentsView):
 
 class AddAreasOfGoodPracticeView(ErrorMessageOverrideMixin, AddReviewCommentsView):
     """
-    Represents a detailed view for adding comments related to review areas of good practice.
+    Represents a detailed view for adding comments related to review areas of good
+    practice.
     """
 
     template_name = "review/assessment/areas-of-good-practice.html"
@@ -926,7 +1068,8 @@ class AddAreasOfGoodPracticeView(ErrorMessageOverrideMixin, AddReviewCommentsVie
 
 class AddAreasOfImprovementView(ErrorMessageOverrideMixin, AddReviewCommentsView):
     """
-    Handles the addition of comments related to areas for improvement in a review or assessment context.
+    Handles the addition of comments related to areas for improvement in a review or
+    assessment context.
     """
 
     template_name = "review/assessment/areas-of-improvement.html"
@@ -948,12 +1091,16 @@ class AddAreasOfImprovementView(ErrorMessageOverrideMixin, AddReviewCommentsView
 
 class CreateReportView(BaseReviewMixin, UpdateView):
     """
-    Handles the creation of a report at the final stage of the review assessment process.
+    Handles the creation of a report at the final stage of the review assessment
+    process.
 
-    This view extends both `BaseReviewMixin` and `UpdateView` to provide functionality for
-    updating a specific review instance while enabling the generation of a report. The class
+    This view extends both `BaseReviewMixin` and `UpdateView` to provide
+    functionality for
+    updating a specific review instance while enabling the generation of a report.
+    The class
     is primarily used for interacting with the "create report" feature within the review
-    assessment interface. The form is validated based on specific conditions, and successful
+    assessment interface. The form is validated based on specific conditions,
+    and successful
     completion redirects users to confirmation or edit pages.
 
     :ivar template_name: Path to the HTML template used for rendering the view.

@@ -56,13 +56,21 @@
                                     <a class="govuk-link"
                                        href="{% url 'review-outcome' pk=object.id objective_code=objective_code outcome_code=outcome_key %}">Change</a>
                                 {% else %}
+                                    {% is_partially_reviewed objective_code outcome_key review as  partially_reviewed %}
                                     <a class="govuk-link"
                                        href="{% url 'review-outcome' pk=object.id objective_code=objective_code outcome_code=outcome_key %}">Review</a>
+                                    {% if partially_reviewed %}
+                                        <p class="govuk-body">
+                                        <span class="govuk-tag govuk-tag--grey">
+                                            Partially reviewed
+                                        </span>
+                                        </p>
+                                    {% endif %}
                                 {% endif %}
                             </dd>
                             <dd class="govuk-summary-list__actions govuk-table__cell">
                                 {% get_outcome_status objective_code outcome_key review as  outcome_status %}
-                                {% recommendations_required review objective_code principle.code outcome_key  as recommendations_required %}
+                                {% recommendations_required review objective_code principle.code outcome_key as recommendations_required %}
                                 {% if recommendations_required %}
                                     <p class="govuk-body">
                                         <span class="govuk-tag govuk-tag--grey">
