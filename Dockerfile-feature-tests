@@ -1,5 +1,5 @@
 # Playwright base image with all browser dependencies pre-installed; noble ships Python 3.12
-FROM mcr.microsoft.com/playwright/python:v1.55.0-noble
+FROM mcr.microsoft.com/playwright/python:v1.66.0-noble
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.5 /uv /uvx /bin/
 
